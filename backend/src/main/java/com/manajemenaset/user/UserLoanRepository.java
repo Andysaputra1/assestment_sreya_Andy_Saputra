@@ -3,6 +3,7 @@ package com.manajemenaset.user;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 
 import com.manajemenaset.admin.AdminRepository.Page;
 import com.manajemenaset.admin.PageRequest;
@@ -85,17 +86,12 @@ public class UserLoanRepository {
                     LEFT JOIN my_loans m ON m.asset_code = a.asset_code AND m.priority_no = 1
                     WHERE a.status = 1 AND a.deleted_at IS NULL AND c.deleted_at IS NULL
                       AND (:categoryId IS NULL OR a.category_id = :categoryId)
-                      AND (m.id IS NOT NULL OR NOT EXISTS (
-                          SELECT 1 FROM tr_asset_loans p
-                          WHERE p.asset_code = a.asset_code AND p.status = 'PENDING' AND p.borrower_id <> :borrowerId
-                            AND (:start IS NULL OR (p.start_date <= :end AND p.end_date >= :start))
-                      ))
-                      AND NOT EXISTS (
+                      AND (:start IS NULL OR NOT EXISTS (
                           SELECT 1 FROM tr_asset_loans l
-                          WHERE l.asset_code = a.asset_code AND l.status = 'APPROVED' AND l.borrower_id <> :borrowerId
-                            AND l.start_date <= COALESCE(:end, CURRENT_DATE)
-                            AND (l.end_date >= COALESCE(:start, CURRENT_DATE) OR l.end_date < CURRENT_DATE)
-                      )
+                          WHERE l.asset_code = a.asset_code AND l.borrower_id <> :borrowerId
+                            AND l.status IN ('PENDING', 'APPROVED') AND l.start_date <= :end
+                            AND (l.end_date >= :start OR (l.status = 'APPROVED' AND l.end_date < CURRENT_DATE))
+                      ))
                 )
                 """ + selection;
         var params = new HashMap<String, Object>();
@@ -110,6 +106,20 @@ public class UserLoanRepository {
                 .params(params).param("limit", page.limit()).param("offset", page.offset())
                 .query(type).list();
         return new Page<>(data, total, page.limit(), page.offset());
+    }
+
+    public record BlockedPeriod(LocalDate startDate, LocalDate endDate, boolean overdue) {}
+
+    public List<BlockedPeriod> assetSchedule(String code) {
+        return jdbc.sql("""
+                SELECT l.start_date, l.end_date, l.end_date < CURRENT_DATE AS overdue
+                FROM tr_asset_loans l
+                JOIN ms_assets a ON a.asset_code = l.asset_code
+                JOIN ms_categories c ON c.id = a.category_id
+                WHERE a.asset_code = ? AND a.status = 1 AND a.deleted_at IS NULL AND c.deleted_at IS NULL
+                  AND (l.status = 'APPROVED' OR (l.status = 'PENDING' AND l.end_date >= CURRENT_DATE))
+                ORDER BY l.start_date, l.end_date
+                """).param(code).query(BlockedPeriod.class).list();
     }
 
     @Transactional

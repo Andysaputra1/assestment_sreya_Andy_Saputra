@@ -11,6 +11,8 @@ import { useAdminData, useAdminList, type ListProps } from '../features/admin/us
 import Inventory from '../features/admin/Inventory'
 import { useTableControls, useTableSort } from '../features/admin/useTableControls'
 import { useToast } from '../shared/ui/useToast'
+import LoanCalendar, { type BlockedPeriod, type DateRange } from '../features/user/LoanCalendar'
+import { HttpError } from '../shared/api/client'
 import AssetPanel from './AssetPanel'
 import './UserPage.css'
 
@@ -19,15 +21,13 @@ type Available = Pick<Asset, 'assetCode' | 'name' | 'categoryName' | 'requested'
   startDate: string | null
   receivedAt: string | null
 }
-type Period = { startDate: string; endDate: string }
-type Action = { asset: Available; period?: Period } | { loan: Pick<Loan, 'id' | 'assetName' | 'assetCode'> }
+type Action = { asset: Available } | { loan: Pick<Loan, 'id' | 'assetName' | 'assetCode'> }
 type TableProps = ListProps & { scope: 'user'; open: (action: Action) => void }
 
 export default function UserPage({ auth }: { auth: Auth }) {
   const [params, setParams] = useSearchParams()
   const assets = params.get('tab') !== 'peminjaman'
   const [action, setAction] = useState<Action | null>(null)
-  const [period, setPeriod] = useState<Period>()
   const [revision, setRevision] = useState(0)
   const retry = () => setRevision(value => value + 1)
   const props: TableProps = { get: auth.get, scope: 'user', revision, retry, open: setAction }
@@ -45,78 +45,17 @@ export default function UserPage({ auth }: { auth: Auth }) {
 
   return (
     <AssetPanel personal auth={auth} assets={assets} showAssets={showAssets} pendingCount={count}
-      action={<PeriodFilter period={period} apply={setPeriod} />}
-      inventory={<Inventory key={period ? period.startDate + '/' + period.endDate : 'current'} {...props} period={period}
+      inventory={<Inventory {...props}
         renderAssets={(categoryId?: string) => <AvailableAssets key={categoryId ?? 'all'} {...props}
-          categoryId={categoryId} period={period} />} />}
+          categoryId={categoryId} />} />}
       loans={<MyLoans {...props} />}>
-      {action && <LoanDialog action={action} auth={auth} close={() => setAction(null)}
-        saved={submitted => {
-          if (period && submitted) setPeriod(submitted)
-          retry()
-        }} />}
+      {action && <LoanDialog action={action} auth={auth} close={() => setAction(null)} saved={retry} />}
     </AssetPanel>
   )
 }
 
-function PeriodFilter({ period, apply }: { period?: Period; apply: (period?: Period) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [start, setStart] = useState(today)
-  const [end, setEnd] = useState('')
-
-  function open() {
-    setStart(period?.startDate ?? today())
-    setEnd(period?.endDate ?? '')
-    dialog.current?.showModal()
-  }
-
-  return (
-    <div className="period-filter">
-      <button onClick={open} aria-haspopup="dialog">
-        <Icon name="calendar" />
-        {period ? formatDate(period.startDate) + ' – ' + formatDate(period.endDate) : 'Periode pinjam'}
-      </button>
-      {period && <button className="text-action" aria-label="Hapus filter periode" onClick={() => apply()}>
-        <Icon name="close" />
-      </button>}
-      <dialog ref={dialog} className="add-dialog" aria-labelledby="period-title">
-        <div className="section-title">
-          <h2 id="period-title">Periode pinjam</h2>
-          <button className="text-action" aria-label="Tutup" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
-        </div>
-        <form onSubmit={event => {
-          event.preventDefault()
-          apply({ startDate: start, endDate: end })
-          dialog.current?.close()
-        }}>
-          <PeriodFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
-          <div className="add-actions">
-            <button type="button" onClick={() => dialog.current?.close()}>Batal</button>
-            <button type="submit">Terapkan</button>
-          </div>
-        </form>
-      </dialog>
-    </div>
-  )
-}
-
-function PeriodFields({ start, end, setStart, setEnd }: {
-  start: string; end: string; setStart: (value: string) => void; setEnd: (value: string) => void
-}) {
-  return <>
-    <label>Tanggal pinjam
-      <input type="date" required min={today()} max="9999-12-31" value={start}
-        onChange={event => setStart(event.target.value)} />
-    </label>
-    <label>Rencana kembali
-      <input type="date" required min={start || today()} max="9999-12-31" value={end}
-        onChange={event => setEnd(event.target.value)} />
-    </label>
-  </>
-}
-
-function AssetAction({ asset, period, open }: {
-  asset: Available; period?: Period; open: TableProps['open']
+function AssetAction({ asset, open }: {
+  asset: Available; open: TableProps['open']
 }) {
   const { assetCode, name, loanId, startDate, receivedAt, requested } = asset
   const scheduled = loanId != null && startDate && startDate > today()
@@ -128,18 +67,18 @@ function AssetAction({ asset, period, open }: {
       disabled={requested || Boolean(receivedAt || scheduled)}
       onClick={() => loanId != null
         ? open({ loan: { id: loanId, assetName: name, assetCode } })
-        : open({ asset, period })}>
+        : open({ asset })}>
       {label}
       {scheduled && <small>Mulai {formatDate(startDate)}</small>}
     </button>
   )
 }
 
-function AvailableAssets({ categoryId, period, ...props }: TableProps & { categoryId?: string; period?: Period }) {
+function AvailableAssets({ categoryId, ...props }: TableProps & { categoryId?: string }) {
   const table = useTableControls()
   const { sort, direction, sortable } = useTableSort(table)
   const code = sortable('code', 'Kode aset')
-  const list = useAdminList<Available>(props, 'list-asset', table, { categoryId, sort, direction, ...period })
+  const list = useAdminList<Available>(props, 'list-asset', table, { categoryId, sort, direction })
   return (
     <>
       <TableToolbar controls={table} unit="aset" searchLabel="Cari nama atau kode aset dan kategori">
@@ -156,7 +95,7 @@ function AvailableAssets({ categoryId, period, ...props }: TableProps & { catego
           <td>{asset.name}<span className="compact-info"> ({asset.assetCode})</span>
             <small className="compact-info">{asset.categoryName}</small></td>
           <td>{asset.categoryName}</td>
-          <td><AssetAction asset={asset} period={period} open={props.open} /></td>
+          <td><AssetAction asset={asset} open={props.open} /></td>
         </>} />
     </>
   )
@@ -200,23 +139,30 @@ function MyLoans(props: TableProps) {
 }
 
 function LoanDialog({ action, auth, close, saved }: {
-  action: Action; auth: Auth; close: () => void; saved: (submitted?: Period) => void
+  action: Action; auth: Auth; close: () => void; saved: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [saving, setSaving] = useState(false)
-  const period = 'asset' in action ? action.period : undefined
-  const [start, setStart] = useState(() => period?.startDate ?? today())
-  const [end, setEnd] = useState(period?.endDate ?? '')
+  const [range, setRange] = useState<DateRange>({ start: '', end: '' })
+  const { start, end } = range
   const [purpose, setPurpose] = useState('')
   const notify = useToast()
   const receiving = 'loan' in action
   const name = receiving ? action.loan.assetName : action.asset.name
   const code = receiving ? action.loan.assetCode : action.asset.assetCode
+  const [revision, setRevision] = useState(0)
+  const retry = () => setRevision(value => value + 1)
+  const schedule = useAdminData<BlockedPeriod[]>({ scope: 'user', get: auth.get, revision, retry },
+    receiving ? null : 'asset-schedule?assetCode=' + encodeURIComponent(code))
+  const periods = schedule.data ?? []
+  const overdue = periods.some(period => period.overdue)
+  const overlaps = start && periods.some(period => start <= period.endDate && (end || start) >= period.startDate)
+  const blocked = !receiving && (!schedule.data || !start || !end || overdue || Boolean(overlaps))
   useEffect(() => { dialog.current?.showModal() }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || blocked) return
     if (!receiving && (start < today() || end < start || !purpose.trim())) {
       notify('error', 'Periksa periode pinjam dan isi keperluan peminjaman.')
       return
@@ -229,15 +175,19 @@ function LoanDialog({ action, auth, close, saved }: {
       })
       notify('success', receiving ? 'Penerimaan aset berhasil dicatat.' : 'Aset berhasil diajukan.')
       close()
-      saved(receiving ? undefined : { startDate: start, endDate: end })
+      saved()
     } catch (error) {
+      if (!receiving && error instanceof HttpError && error.status === 409) {
+        setRange({ start: '', end: '' })
+        retry()
+      }
       notify('error', error instanceof Error ? error.message : 'Gagal menyimpan peminjaman.')
       setSaving(false)
     }
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="request-title" className="add-dialog review-dialog"
+    <dialog ref={dialog} aria-labelledby="request-title" className="add-dialog review-dialog loan-request"
       onCancel={event => { if (saving) event.preventDefault() }} onClose={close}>
       <div className="section-title">
         <h2 id="request-title">{receiving ? 'Konfirmasi penerimaan' : 'Ajukan peminjaman'}</h2>
@@ -246,15 +196,21 @@ function LoanDialog({ action, auth, close, saved }: {
       <form onSubmit={submit}>
         <p>{receiving && 'Kamu sudah menerima '}<strong>{name} ({code})</strong>{receiving && '?'}</p>
         {!receiving && <>
-          <PeriodFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
+          {schedule.loading && <p role="status">Memeriksa jadwal aset…</p>}
+          {schedule.error && <div role="alert">{schedule.error} <button type="button" onClick={retry}>Coba lagi</button></div>}
+          {overdue && <p role="alert">Aset ini belum dikembalikan setelah lewat tenggat. Pengajuan bisa dibuat setelah admin mencatat pengembalian.</p>}
+          {schedule.data && !overdue && <>
+            <LoanCalendar schedule={periods} range={range} onChange={setRange} saving={saving} />
+            {overlaps && <p role="alert">Periode ini bentrok dengan jadwal aset. Pilih tanggal lain.</p>}
+          </>}
           <label>Keperluan
-            <textarea required rows={4} maxLength={5000} value={purpose}
+            <textarea required rows={2} maxLength={5000} value={purpose}
               onChange={event => setPurpose(event.target.value)} placeholder="Tulis keperluan peminjaman…" />
           </label>
         </>}
         <div className="add-actions">
           <button type="button" onClick={close} disabled={saving}>Batal</button>
-          <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : receiving ? 'Ya, sudah diterima' : 'Kirim pengajuan'}</button>
+          <button type="submit" disabled={saving || blocked}>{saving ? 'Menyimpan…' : receiving ? 'Ya, sudah diterima' : 'Kirim pengajuan'}</button>
         </div>
       </form>
     </dialog>

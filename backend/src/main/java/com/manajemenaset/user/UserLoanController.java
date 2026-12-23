@@ -2,6 +2,7 @@ package com.manajemenaset.user;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import com.manajemenaset.admin.AdminRepository;
 import com.manajemenaset.admin.LoanFilter;
@@ -88,6 +89,12 @@ class UserLoanController {
         if (!period.valid()) return invalidPeriod();
         return ResponseEntity.ok(loans.availableAssets(Long.parseLong(token.getSubject()),
                 page, period.startDate(), period.endDate(), categoryId, sort, direction));
+    }
+
+    @GetMapping("/asset-schedule")
+    List<UserLoanRepository.BlockedPeriod> assetSchedule(
+            @RequestParam @NotBlank @Size(max = 255) String assetCode) {
+        return loans.assetSchedule(assetCode.strip());
     }
 
     @GetMapping("/list-loan")

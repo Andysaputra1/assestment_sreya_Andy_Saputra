@@ -1,0 +1,53 @@
+.loan-calendar {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.calendar-selection, .calendar-month, .calendar-bottom, .calendar-bottom span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-selection { padding-bottom: 12px; border-bottom: 1px solid #e2e8e5; }
+.calendar-selection div { flex: 1; font-weight: 600; }
+.calendar-selection span { display: block; margin-bottom: 4px; color: #65736c; font-size: 12px; font-weight: 400; }
+.calendar-selection svg { color: var(--muted); }
+.calendar-selection [data-active="true"] { color: var(--accent); }
+.calendar-month { margin: 6px 0; }
+.admin .loan-calendar button { padding: 0; border: none; font-size: 13px; height: 34px; }
+.calendar-month button { width: 34px; }
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 3px;
+  text-align: center;
+}
+.calendar-days span { font-size: 12px; color: #65736c; padding-block: 4px; }
+.admin .calendar-days button {
+  color: #29352f;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+}
+.admin .calendar-days button[aria-current]:enabled { box-shadow: inset 0 0 0 1px var(--accent); }
+.admin .calendar-days button:disabled { color: #acb3af; opacity: 1; cursor: not-allowed; }
+.admin .calendar-days button[data-taken="true"] { background: #f6f7f6; text-decoration: line-through; }
+.admin .calendar-days button:is([aria-pressed="true"], [data-preview="true"]) {
+  background: #e5f3ec;
+  color: #176141;
+}
+.admin .calendar-days button[data-edge="true"],
+.admin .calendar-days button[data-edge="true"]:hover:enabled { background: var(--accent); color: white; }
+.calendar-bottom { color: #65736c; margin-top: 6px; font-size: 12px; }
+.calendar-bottom s { padding: 4px 6px; background: #f6f7f6; color: #919b95; border-radius: 4px; }
+.admin .calendar-bottom button { padding-inline: 6px; font-size: 12px; }
+.admin .loan-calendar p { font-size: 12px; margin-top: 4px; }
+@media (max-width: 460px) {
+  .admin dialog.loan-request { padding: 16px; }
+  .loan-calendar { padding: 8px; }
+  .calendar-selection { font-size: 12px; gap: 4px; }
+  .calendar-selection span { font-size: 11px; }
+}

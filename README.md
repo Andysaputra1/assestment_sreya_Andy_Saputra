@@ -1,0 +1,37 @@
+# Management Aset
+
+Aplikasi peminjaman aset dengan **Spring Boot (Java 21)**, **React (TypeScript)**, dan **MySQL 8.4**. Admin mengelola inventaris, meninjau pengajuan, dan mencatat pengembalian. Peminjam bisa melihat jadwal, mengajukan peminjaman, dan mengonfirmasi penerimaan aset.
+
+[Dokumentasi API (Word)](docs/Management-Aset-API.docx) · [Skema SQL](backend/src/main/resources/db/migration/2025_12_23_001_initial_database.sql) · [Data demo](backend/src/main/resources/db/migration/)
+
+## Jalankan dengan Docker
+
+Gunakan Docker Desktop atau Docker Engine dengan Docker Compose v2. Jalankan perintah berikut dari folder yang berisi [compose.yaml](compose.yaml).
+
+```sh
+docker compose up -d --build --wait
+```
+
+Buka **[halaman login](http://127.0.0.1:5173/login)**. Konfigurasi bawaan sudah cukup untuk demo lokal. MySQL otomatis membuat tabel dan mengisi data demo hanya saat database masih kosong.
+
+| Akun | Password | Peran |
+| --- | --- | --- |
+| `admin` | `Admin132` | Admin |
+| `user` | `User132` | Peminjam dengan riwayat contoh |
+| `user2` | `User132` | Peminjam kedua untuk uji bentrok jadwal |
+
+## Coba peminjaman
+
+1. Masuk sebagai `user2`. Buka **Aset Tersedia → Semua aset**, cari `HP-005`, lalu klik **Ajukan**. Pilih hari ini sebagai tanggal pinjam, pilih tanggal kembali, isi keperluan, lalu kirim.
+2. Masuk sebagai `admin`. Buka **Pengajuan Peminjaman**, cari `HP-005`, lalu klik **Setujui**.
+3. Kembali sebagai `user2`. Buka **Pengajuan Saya** dan klik **Aset diterima** setelah menerima barang.
+4. Setelah barang kembali, masuk sebagai `admin` dan klik **Dikembalikan** pada pengajuan tersebut.
+
+**Uji bentrok jadwal** dengan membuka `HP-002` sebagai `user2` pada database baru. Tanggal yang sudah dipesan oleh `user` tampak pudar dan tidak bisa dipilih. Jika tanggal 7–8 sudah dipesan, rentang 3–9 juga ditolak. Rentang 3–6 atau 9–10 bisa dipilih jika masih kosong.
+
+## API dan pengoperasian
+
+API berjalan di `http://127.0.0.1:8081`. Kirim `POST /api/auth/login` dengan JSON `{"username":"user2","password":"User132"}`. Gunakan `Authorization: Bearer <token>` untuk mengakses rute sesuai peran. JWT berlaku 24 jam.
+
+- Jika aplikasi belum terbuka, cek [status API](http://127.0.0.1:8081/actuator/health), `docker compose ps`, dan `docker compose logs --tail=50`.
+- Jalankan `docker compose down` untuk berhenti. Data tetap tersimpan di volume `mysql_data`.

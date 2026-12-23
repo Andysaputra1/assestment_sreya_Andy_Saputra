@@ -13,7 +13,6 @@ type InventoryProps = ListProps & { patch: Auth['patch']; onAction: (action: Row
 
 type UserInventoryProps = ListProps & {
   scope: 'user'
-  period?: { startDate: string; endDate: string }
   renderAssets: (categoryId?: string) => ReactNode
 }
 
@@ -39,7 +38,6 @@ function RowActions({ row, onAction, onHistory }: {
 
 export default function Inventory(props: InventoryProps | UserInventoryProps) {
   const personal = 'renderAssets' in props
-  const period = personal ? props.period : undefined
   const [params, setParams] = useSearchParams()
   const categoryPanel = useRef<HTMLElement>(null)
   const assetPanel = useRef<HTMLElement>(null)
@@ -64,14 +62,12 @@ export default function Inventory(props: InventoryProps | UserInventoryProps) {
   }, [selection])
   const table = useTableControls()
   const { sort, direction, sortable } = useTableSort(table)
-  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction, ...period })
+  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction })
 
   const visible = rows.find(row => String(row.id) === categoryId)
   // A bookmarked category may be outside the visible page.
-  const query = new URLSearchParams(period)
-  if (categoryId) query.set('categoryId', categoryId)
   const lookup = useAdminData<Category>(props, categoryId && !visible && !loading && !error
-    ? 'detail-category?' + query : null)
+    ? 'detail-category?categoryId=' + categoryId : null)
   const selected = visible ?? lookup.data
   const active = all ? undefined : selected
   const selectedId = all ? undefined : categoryId

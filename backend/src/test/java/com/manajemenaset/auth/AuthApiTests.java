@@ -96,6 +96,28 @@ class AuthApiTests {
     }
 
     @Test
+    void assetScheduleOnlyExposesBlockedDatesToUsers() throws Exception {
+        String path = "/api/user/asset-schedule";
+        String user = "Bearer " + login(Role.USER);
+        var start = java.time.LocalDate.of(2026, 12, 10);
+        when(userLoans.assetSchedule("HP-001")).thenReturn(List.of(
+                new UserLoanRepository.BlockedPeriod(start, start.plusDays(2), false)));
+        mvc.perform(get(path).param("assetCode", "HP-001")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).param("assetCode", "HP-001").header(AUTHORIZATION, "Bearer " + login(Role.ADMIN)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).param("assetCode", " ").header(AUTHORIZATION, user))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("assetCode", "HP-001").header(AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].startDate").value("2026-12-10"))
+                .andExpect(jsonPath("$[0].endDate").value("2026-12-12"))
+                .andExpect(jsonPath("$[0].overdue").value(false))
+                .andExpect(jsonPath("$[0].borrowerId").doesNotExist())
+                .andExpect(jsonPath("$[0].borrowerName").doesNotExist())
+                .andExpect(jsonPath("$[0].borrowerPurpose").doesNotExist());
+    }
+
+    @Test
     void availableAssetsAcceptsOnlyCompleteValidPeriods() throws Exception {
         String path = "/api/user/list-asset";
         String user = "Bearer " + login(Role.USER);

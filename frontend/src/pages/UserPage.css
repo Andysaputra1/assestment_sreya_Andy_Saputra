@@ -1,5 +1,3 @@
-.period-filter { display: flex; align-items: center; gap: 4px; }
-.period-filter > button:first-child { font-size: 13px; font-weight: 500; }
 .user-inventory .request-asset { font-size: 13px; height: 32px; margin-block: 5px; }
 .user-inventory .request-asset:disabled {
   height: auto;
@@ -14,16 +12,6 @@
   cursor: not-allowed;
 }
 .user-inventory .category-panel :is(th, td):last-child { width: 22px; }
-@media (max-width: 600px) {
-  .period-filter { grid-column: 2; grid-row: 1; justify-self: end; }
-  .period-filter:has(> .text-action) {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-self: start;
-    margin-top: 6px;
-  }
-  .period-filter > button:first-child { font-size: 12px; padding-inline: 8px; }
-}
 @container (max-width: 650px) {
   .user-inventory .asset-panel .table-toolbar { flex-wrap: wrap; }
   .user-inventory .asset-panel .table-toolbar .compact-code-sort { margin-left: auto; }
