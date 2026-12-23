@@ -1,0 +1,142 @@
+.login-page {
+  --login-green: #237c54;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: #fff;
+}
+
+.login-page, .login-page * {
+  box-sizing: border-box;
+}
+
+.login-card {
+  width: min(480px, 100%);
+  min-width: 0;
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 1px 25px rgb(23 35 30 / 20%);
+  overflow: hidden;
+}
+
+.login-brand {
+  width: 100%;
+  min-height: 79px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+}
+
+.login-brand img {
+  width: min(338px, 81%);
+  height: auto;
+}
+
+.login-form, .login-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0 clamp(20px, 6.67vw, 32px) 16px;
+}
+
+.login-profile {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.login-form input {
+  width: 100%;
+  height: 60px;
+  padding: 12.5px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  border: 1px solid #d7d7d7;
+  border-radius: 3px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.login-form input::placeholder {
+  color: #70767c;
+}
+
+.login-form input:focus {
+  border-color: var(--login-green);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(0 134 65 / 12%);
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  padding-right: 48px;
+}
+
+.login-card button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+}
+
+.login-card button:focus-visible {
+  outline: 2px solid var(--login-green);
+  outline-offset: 2px;
+}
+
+.password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: #5c6266;
+}
+
+.password-toggle:hover {
+  color: var(--login-green);
+}
+
+.login-card [role="alert"] {
+  color: #a6292e;
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.login-card .login-action {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 20px;
+  background: linear-gradient(110deg, #205e44 30%, var(--login-green)) right / 155% 100%;
+  border-radius: 4px;
+  color: white;
+  font-weight: 600;
+  font-size: 14px;
+  transition: background-position 0.25s, opacity 0.15s;
+}
+
+.login-action:hover:not(:disabled) {
+  background-position: left;
+}
+
+.login-action:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+.login-ornament {
+  width: 100%;
+  height: auto;
+  display: block;
+}

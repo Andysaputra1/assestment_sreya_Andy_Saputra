@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 30" fill="#237c54" fill-rule="evenodd">
+  <title>APP | MANAGEMENT ASET</title>
+  <defs>
+    <path id="A" d="M0 26 10 0h7l10 26h-6.4l-1.9-5.3H8.3L6.4 26Zm10-10.3h7L13.5 6Z"/>
+    <path id="P" d="M0 26V0h14c6.3 0 9.6 3.6 9.6 9.2S20.3 18.5 14 18.5H6.3V26Zm6.3-13h7.2c2.6 0 3.8-1.4 3.8-3.8s-1.2-3.7-3.8-3.7H6.3Z"/>
+    <path id="M" d="M0 26V0h6.6l7.3 12.1L21.2 0h6.6v26h-5.6V9l-7 11.2h-2.6L5.6 9v17Z"/>
+    <path id="N" d="M0 26V0h5.6l12.3 16.1V0h5.7v26h-5.5L5.7 9.9V26Z"/>
+    <path id="G" d="M23.8 0 21 5.3h-9.4C7.9 5.3 6 7.5 6 12v2c0 4.5 1.9 6.7 5.6 6.7h6.2v-5H11v-5h12.5V26H11.3C4.2 26 0 21.6 0 14v-2C0 4.4 4.2 0 11.3 0Z"/>
+    <path id="E" d="M0 0h20.8l-2.6 5.2H5.8v5.1h12.7v5.1H5.8v5.4h14.6V26H0Z"/>
+    <path id="T" d="M0 0h22v5.4h-8V26H8V5.4H0Z"/>
+    <path id="S" d="M24 0H9C3.8 0 .5 3.6 .5 8c0 4.7 3.4 7.6 8.6 7.6h6.2c1.8 0 2.8 1 2.8 2.5s-1.1 2.5-2.8 2.5H2.8L0 26h15.3c5.6 0 8.9-3.4 8.9-8s-3.6-7.6-8.8-7.6H9.2c-1.8 0-2.8-1-2.8-2.5s1.1-2.5 2.8-2.5h12Z"/>
+  </defs>
+  <g transform="translate(2.5 4) scale(.85) skewX(-6)">
+    <use href="#A"/>
+    <use href="#P" x="29"/>
+    <use href="#P" x="55"/>
+  </g>
+  <path d="M83 1v28" stroke="#b6c3bc"/>
+  <g transform="translate(99 6.8) scale(.63) skewX(-6)">
+    <use href="#M"/>
+    <use href="#A" x="30"/>
+    <use href="#N" x="59.5"/>
+    <use href="#A" x="85.5"/>
+    <use href="#G" x="113"/>
+    <use href="#E" x="141"/>
+    <use href="#M" x="165"/>
+    <use href="#E" x="197"/>
+    <use href="#N" x="221"/>
+    <use href="#T" x="248"/>
+    <use href="#A" x="281"/>
+    <use href="#S" x="309.5"/>
+    <use href="#E" x="337"/>
+    <use href="#T" x="360"/>
+  </g>
+</svg>

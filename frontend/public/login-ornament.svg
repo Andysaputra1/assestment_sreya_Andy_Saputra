@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 68" fill="none">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".5" stop-color="white" stop-opacity=".3"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="fade-in">
+      <rect width="480" height="68" fill="url(#fade)"/>
+    </mask>
+    <linearGradient id="mint">
+      <stop stop-color="#afdccc"/>
+      <stop offset=".48" stop-color="#d0ead8"/>
+      <stop offset="1" stop-color="#c4dea1"/>
+    </linearGradient>
+    <linearGradient id="sage">
+      <stop stop-color="#68b396"/>
+      <stop offset=".55" stop-color="#a8d7bf"/>
+      <stop offset="1" stop-color="#92c891"/>
+    </linearGradient>
+  </defs>
+  <g mask="url(#fade-in)">
+    <path d="M0 0C140 62 295 68 480 12V68H0Z" fill="url(#mint)"/>
+    <path d="M0 15C135 87 344 31 480 0V68H0Z" fill="#a6d8c1" fill-opacity=".68"/>
+    <path d="M0 26C153 91 319 47 480 10V68H0Z" fill="url(#sage)"/>
+    <path d="M0 45C132 50 296 87 480 35V68H0Z" fill="#539d83" fill-opacity=".32"/>
+  </g>
+</svg>

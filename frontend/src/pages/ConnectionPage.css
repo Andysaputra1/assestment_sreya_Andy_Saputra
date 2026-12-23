@@ -1,0 +1,85 @@
+.connection-page {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  grid-template-columns: min(440px, 90vw);
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, #d7f4ec, transparent 65%);
+}
+
+.connection-page img {
+  justify-self: center;
+}
+
+.connection-page h1 {
+  margin: 20px 0 6px;
+  font-size: clamp(2rem, 8vw, 2.85rem);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
+.connection-page p, .connection-page small {
+  margin: 0;
+  color: #536d70;
+}
+
+.connection-page section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 36px;
+  padding: 22px;
+  text-align: left;
+  background: white;
+  border: 1px solid #d8e6e2;
+  border-radius: 18px;
+  box-shadow: 0 10px 32px #0b41360a;
+}
+
+.connection-page [role="status"] {
+  display: grid;
+  gap: 4px;
+  padding-left: 22px;
+  font-size: 0.95rem;
+  position: relative;
+}
+
+.connection-page [role="status"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d2982a;
+}
+
+.connection-page .online::before {
+  background: #09936e;
+  box-shadow: 0 0 0 4px #e0f7ed;
+}
+
+.connection-page .offline::before {
+  background: #c5382c;
+  box-shadow: 0 0 0 4px #fce9e8;
+}
+
+.connection-page button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font: 600 0.9rem "Segoe UI", system-ui, sans-serif;
+  background: #09685f;
+  color: white;
+  cursor: pointer;
+}
+
+.connection-page button:hover { background: #07564f; }
+.connection-page button:disabled { opacity: 0.65; cursor: wait; }
+
+@media (max-width: 440px) {
+  .connection-page button { width: 100%; }
+}
