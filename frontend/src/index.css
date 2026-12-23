@@ -18,3 +18,39 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+.session-check {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: #fcfcfc;
+}
+
+.session-check [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--brand-dark);
+  animation: show-status 100ms 180ms backwards;
+}
+
+@keyframes show-status {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .session-check [role="status"]::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border: 2px solid #dcece3;
+    border-top-color: var(--brand-green);
+    border-radius: 50%;
+    animation: spin 800ms linear infinite;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

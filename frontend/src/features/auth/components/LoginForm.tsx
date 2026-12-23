@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import type { LoginRequest } from '../types'
+import { useToast } from '../../../shared/ui/useToast'
 
 type LoginFormProps = {
   onLogin: (credentials: LoginRequest) => Promise<void>
   pending: boolean
-  error: string
 }
 
-export default function LoginForm({ onLogin, pending, error }: LoginFormProps) {
+export default function LoginForm({ onLogin, pending }: LoginFormProps) {
   const [visible, setVisible] = useState(false)
-  const [validation, setValidation] = useState('')
+  const notify = useToast()
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -19,15 +19,14 @@ export default function LoginForm({ onLogin, pending, error }: LoginFormProps) {
     const password = String(form.get('password'))
 
     if (!username || !password.trim()) {
-      setValidation('Username dan password wajib diisi.')
+      notify('error', 'Username dan password wajib diisi.')
       return
     }
     if (new TextEncoder().encode(password).length > 72) {
-      setValidation('Password maksimal 72 byte.')
+      notify('error', 'Password maksimal 72 byte.')
       return
     }
 
-    setValidation('')
     void onLogin({ username, password })
   }
 
@@ -72,7 +71,6 @@ export default function LoginForm({ onLogin, pending, error }: LoginFormProps) {
           </svg>
         </button>
       </div>
-      {(validation || error) && <p role="alert">{validation || error}</p>}
       <button className="login-action" type="submit" disabled={pending}>
         {pending ? 'Memproses…' : 'Login'}
       </button>

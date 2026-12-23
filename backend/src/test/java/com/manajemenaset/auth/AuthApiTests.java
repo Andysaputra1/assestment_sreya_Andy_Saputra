@@ -3,8 +3,13 @@ package com.manajemenaset.auth;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
+import com.manajemenaset.admin.AdminRepository;
+import com.manajemenaset.admin.LoanFilter;
+import com.manajemenaset.admin.LoanReviewService;
+import com.manajemenaset.admin.PageRequest;
 import com.manajemenaset.user.Role;
 import com.manajemenaset.user.User;
 import com.manajemenaset.user.UserRepository;
@@ -38,8 +43,11 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -59,6 +67,8 @@ class AuthApiTests {
     }
 
     @MockitoBean UserRepository users;
+    @MockitoBean AdminRepository adminQueries;
+    @MockitoBean LoanReviewService reviews;
     @Autowired PasswordEncoder passwords;
     @Autowired JwtDecoder decoder;
     @Autowired JwtEncoder encoder;
@@ -182,6 +192,270 @@ class AuthApiTests {
         mvc.perform(get("/api/admin/test").header(AUTHORIZATION, admin)).andExpect(status().isOk());
         mvc.perform(get("/api/user/test").header(AUTHORIZATION, user)).andExpect(status().isOk());
         mvc.perform(get("/api/user/test").header(AUTHORIZATION, admin)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanAddCategoriesAndReceivesTheGeneratedAssetCode() throws Exception {
+        String admin = "Bearer " + login(Role.ADMIN);
+        String user = "Bearer " + login(Role.USER);
+        String categories = "/api/admin/add-category";
+        String assets = "/api/admin/add-asset";
+        for (String path : List.of(categories, assets)) {
+            mvc.perform(post(path)).andExpect(status().isUnauthorized());
+            mvc.perform(post(path).header(AUTHORIZATION, user)).andExpect(status().isForbidden());
+            mvc.perform(post(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+        }
+        String category = """
+                {"categoryCode":" LT ","name":"Laptop"}
+                """;
+        String asset = """
+                {"categoryId":3,"name":"ThinkPad","status":0}
+                """;
+        mvc.perform(post(categories).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(category))
+                .andExpect(status().isCreated());
+        doThrow(new DuplicateKeyException("duplicate")).when(adminQueries).addCategory("LT", "Laptop", 7L);
+        mvc.perform(post(categories).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(category))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Kode kategori sudah terpakai."));
+        mvc.perform(post(categories).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content("""
+                        {"categoryCode":"LT-LITE","name":"Laptop"}
+                        """)).andExpect(status().isCreated());
+        when(adminQueries.addAsset(3L, "ThinkPad", 0, 7L)).thenReturn(Optional.of("LT-001")).thenReturn(Optional.empty())
+                .thenThrow(new DuplicateKeyException("duplicate"));
+        mvc.perform(post(assets).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(asset))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.assetCode").value("LT-001"));
+        mvc.perform(post(assets).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(asset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(assets).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(asset))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyAdminCanGenerateAssetCodesForExistingCategories() throws Exception {
+        String path = "/api/admin/generate-asset-code";
+        String admin = "Bearer " + login(Role.ADMIN);
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(AUTHORIZATION, "Bearer " + login(Role.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).header(AUTHORIZATION, admin).param("categoryId", "0"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).header(AUTHORIZATION, admin).param("categoryId", "99"))
+                .andExpect(status().isNotFound());
+        when(adminQueries.generateAssetCode(3L)).thenReturn(Optional.of("LT-002"));
+        mvc.perform(get(path).header(AUTHORIZATION, admin).param("categoryId", "3"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.assetCode").value("LT-002"));
+    }
+
+    @Test
+    void onlyAdminsCanChangeStatusAndTheTokenIdentifiesTheEditor() throws Exception {
+        String path = "/api/admin/update-asset-status";
+        String admin = "Bearer " + login(Role.ADMIN);
+        String change = """
+                {"assetCode":"LT-001","status":0,"updatedBy":123}
+                """;
+        mvc.perform(patch(path)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header(AUTHORIZATION, "Bearer " + login(Role.USER)))
+                .andExpect(status().isForbidden());
+        when(adminQueries.changeStatus("LT-001", 0, 7L)).thenReturn(true, false);
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(change))
+                .andExpect(status().isNoContent());
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content(change))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                        .content("{\"assetCode\":\"LT-001\",\"status\":2}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminListsRequireAdministratorAndSupportCategorySelection() throws Exception {
+        String admin = "Bearer " + login(Role.ADMIN);
+        String user = "Bearer " + login(Role.USER);
+        var defaults = new PageRequest(10, 0, "");
+        when(adminQueries.categories(defaults, "name", "asc")).thenReturn(new AdminRepository.Page<>(
+                List.of(new AdminRepository.Category(3, "LT", "Laptop", 1, null, 7L, null)), 1, 10, 0));
+        when(adminQueries.assets(defaults, null, null, null, "name", "asc"))
+                .thenReturn(new AdminRepository.Page<>(List.of(), 0, 10, 0));
+        when(adminQueries.loans(defaults, new LoanFilter(null, null, null, null, null, null, null)))
+                .thenReturn(new AdminRepository.Page<>(List.of(), 0, 10, 0));
+        when(adminQueries.loans(defaults, new LoanFilter("PENDING", "Laptop", 3L, "LT/01", 7L, "endDate", "desc")))
+                .thenReturn(new AdminRepository.Page<>(List.of(), 0, 10, 0));
+        mvc.perform(get("/api/admin/list-loan").param("status", "PENDING").param("assetCode", "LT/01")
+                        .param("category", "Laptop").param("categoryId", "3")
+                        .param("borrowerId", "7").param("sort", "endDate").param("direction", "desc")
+                        .header(AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        when(adminQueries.loanBorrowers()).thenReturn(List.of(new AdminRepository.Borrower(7, "User Demo", "user")));
+        mvc.perform(get("/api/admin/list-loan-borrower").header(AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].fullName").value("User Demo"));
+        when(adminQueries.assets(new PageRequest(5, 10, "Think"), 3L, 1, "BORROWED", "code", "desc"))
+                .thenReturn(new AdminRepository.Page<>(
+                List.of(new AdminRepository.Asset("LT-01", "ThinkPad", 3, "Laptop", 1, true, false, false, false, null, 7L, null)), 11, 5, 10));
+
+        for (String path : List.of("/api/admin/list-category", "/api/admin/list-asset",
+                "/api/admin/list-loan", "/api/admin/list-loan-category", "/api/admin/list-loan-borrower")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header(AUTHORIZATION, user)).andExpect(status().isForbidden());
+        }
+        for (String path : List.of("/api/admin/list-category", "/api/admin/list-asset", "/api/admin/list-loan")) {
+            mvc.perform(get(path).header(AUTHORIZATION, admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray())
+                    .andExpect(jsonPath("$.limit").value(10)).andExpect(jsonPath("$.offset").value(0));
+        }
+        mvc.perform(get("/api/admin/list-category").header(AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.data[0].categoryCode").value("LT"))
+                .andExpect(jsonPath("$.data[0].updatedBy").value(7))
+                .andExpect(jsonPath("$.data[0].assetCount").value(1));
+        mvc.perform(get("/api/admin/list-asset?categoryId=3&status=1&limit=5&offset=10")
+                        .param("availability", "BORROWED").param("sort", "code").param("direction", "desc")
+                        .param("search", " Think ").header(AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.total").value(11))
+                .andExpect(jsonPath("$.data[0].borrowed").value(true))
+                .andExpect(jsonPath("$.data[0].requested").value(false))
+                .andExpect(jsonPath("$.data[0].updatedBy").value(7))
+                .andExpect(jsonPath("$.data[0].assetCode").value("LT-01"));
+    }
+
+    @Test
+    void inventoryDetailsAndChangesRequireAdmin() throws Exception {
+        String user = "Bearer " + login(Role.USER);
+        for (String type : List.of("asset", "category")) {
+            for (var request : List.of(get("/api/admin/detail-" + type), put("/api/admin/update-" + type),
+                    delete("/api/admin/delete-" + type))) {
+                mvc.perform(request).andExpect(status().isUnauthorized());
+                mvc.perform(request.header(AUTHORIZATION, user)).andExpect(status().isForbidden());
+            }
+        }
+    }
+
+    @Test
+    void editAndDeleteUseTheOriginalIdentityAndAuthenticatedAdmin() throws Exception {
+        String admin = "Bearer " + login(Role.ADMIN);
+        var category = new AdminRepository.Category(3, "LT", "Laptop", 1, null, 7L, null);
+        var asset = new AdminRepository.Asset("LT-01", "ThinkPad", 3, "Laptop", 1, false, true, false, false, null, 7L, null);
+        when(adminQueries.detailCategory(3L)).thenReturn(Optional.of(category));
+        when(adminQueries.detailAsset("LT-01")).thenReturn(Optional.of(asset));
+        mvc.perform(get("/api/admin/detail-category?categoryId=3").header(AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoryCode").value("LT"));
+        mvc.perform(get("/api/admin/detail-asset?assetCode=LT-01").header(AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoryId").value(3))
+                .andExpect(jsonPath("$.requested").value(true));
+        mvc.perform(get("/api/admin/detail-category?categoryId=4").header(AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/detail-asset?assetCode=missing").header(AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+        when(adminQueries.updateCategory(3L, "NB", "Notebook", 7L)).thenReturn(true);
+        mvc.perform(put("/api/admin/update-category?categoryId=3").header(AUTHORIZATION, admin)
+                        .contentType(APPLICATION_JSON).content("""
+                                {"categoryCode":"NB","name":"Notebook"}
+                                """)).andExpect(status().isNoContent());
+        when(adminQueries.updateAsset("LT-01", 3L, "ThinkPad", 1, 7L)).thenReturn(true);
+        mvc.perform(put("/api/admin/update-asset?assetCode=LT-01").header(AUTHORIZATION, admin)
+                        .contentType(APPLICATION_JSON).content("""
+                                {"categoryId":3,"name":"ThinkPad","status":1}
+                                """)).andExpect(status().isNoContent());
+        when(adminQueries.deleteCategory(3L, 7L)).thenReturn(false, true);
+        when(adminQueries.deleteAsset("LT-01", 7L)).thenReturn(false, true);
+        for (String path : List.of("delete-category?categoryId=3", "delete-asset?assetCode=LT-01")) {
+            mvc.perform(delete("/api/admin/" + path).header(AUTHORIZATION, admin)).andExpect(status().isConflict());
+            mvc.perform(delete("/api/admin/" + path).header(AUTHORIZATION, admin)).andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
+    void cannotDisableBorrowedOrRequestedAssetsThroughEitherEndpoint() throws Exception {
+        String admin = "Bearer " + login(Role.ADMIN);
+        when(adminQueries.detailCategory(3L)).thenReturn(Optional.of(
+                new AdminRepository.Category(3, "LT", "Laptop", 1, null, 7L, null)));
+        for (boolean borrowed : List.of(true, false)) {
+            var asset = new AdminRepository.Asset("LT-01", "ThinkPad", 3, "Laptop", 1, borrowed, !borrowed, false, false,
+                    null, 7L, null);
+            when(adminQueries.detailAsset("LT-01")).thenReturn(Optional.of(asset));
+            mvc.perform(patch("/api/admin/update-asset-status").header(AUTHORIZATION, admin)
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"assetCode":"LT-01","status":0}
+                                    """)).andExpect(status().isConflict());
+            mvc.perform(put("/api/admin/update-asset?assetCode=LT-01").header(AUTHORIZATION, admin)
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"assetCode":"NEW","categoryId":3,"name":"ThinkPad","status":0}
+                                    """)).andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void onlyAdminsCanReturnAReceivedLoanOnce() throws Exception {
+        String path = "/api/admin/return-loan";
+        String admin = "Bearer " + login(Role.ADMIN);
+        mvc.perform(patch(path)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header(AUTHORIZATION, "Bearer " + login(Role.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        var request = patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                .content("{\"loanId\":1}");
+        when(adminQueries.returnLoan(1)).thenReturn(true, false);
+        when(adminQueries.loanExists(1)).thenReturn(true, false);
+        mvc.perform(request).andExpect(status().isNoContent());
+        mvc.perform(request).andExpect(status().isConflict());
+        mvc.perform(request).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyAdminsCanReviewPendingLoans() throws Exception {
+        String path = "/api/admin/review-loan";
+        String admin = "Bearer " + login(Role.ADMIN);
+        mvc.perform(patch(path)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header(AUTHORIZATION, "Bearer " + login(Role.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                .content("""
+                        {"loanId":12,"decision":"RETURNED"}
+                        """)).andExpect(status().isBadRequest());
+        when(reviews.review(12, LoanReviewService.Decision.APPROVED, "OK", 7))
+                .thenReturn(LoanReviewService.Result.SAVED, LoanReviewService.Result.ALREADY_REVIEWED);
+        var approval = patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                .content("""
+                        {"loanId":12,"decision":"APPROVED","adminNote":"OK"}
+                        """);
+        mvc.perform(approval).andExpect(status().isNoContent());
+        mvc.perform(approval).andExpect(status().isConflict());
+        when(reviews.review(13, LoanReviewService.Decision.REJECTED, null, 7))
+                .thenReturn(LoanReviewService.Result.SAVED);
+        mvc.perform(patch(path).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                .content("""
+                        {"loanId":13,"decision":"REJECTED"}
+                        """)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void assetHistoryRequiresAdminAndAnExactAssetCode() throws Exception {
+        String path = "/api/admin/list-asset-history";
+        String admin = "Bearer " + login(Role.ADMIN);
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(AUTHORIZATION, "Bearer " + login(Role.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).header(AUTHORIZATION, admin)).andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("assetCode", " ").header(AUTHORIZATION, admin))
+                .andExpect(status().isBadRequest());
+        when(adminQueries.assetHistory(new PageRequest(5, 0, ""), "LT/01"))
+                .thenReturn(new AdminRepository.Page<>(List.of(), 0, 5, 0));
+        mvc.perform(get(path).header(AUTHORIZATION, admin).param("assetCode", "LT/01").param("limit", "5"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.limit").value(5));
+    }
+
+    @Test
+    void invalidAdminPagingAndFiltersReturnBadRequest() throws Exception {
+        String admin = "Bearer " + login(Role.ADMIN);
+        for (String path : List.of("list-asset?categoryId=0", "list-category?limit=0", "list-asset?limit=101",
+                "list-loan?offset=-1", "list-asset?limit=bad", "list-asset?status=2", "list-loan?status=INVALID",
+                "list-loan?categoryId=0", "list-loan?borrowerId=0", "list-loan?sort=other", "list-loan?direction=other",
+                "list-asset?sort=status", "list-asset?sort=availability", "list-asset?direction=other",
+                "list-asset?availability=other", "list-category?sort=other",
+                "list-category?direction=other", "list-category?search=" + "x".repeat(256))) {
+            mvc.perform(get("/api/admin/" + path).header(AUTHORIZATION, admin))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
