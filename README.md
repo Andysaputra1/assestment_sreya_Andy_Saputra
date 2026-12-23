@@ -2,7 +2,7 @@
 
 Aplikasi peminjaman aset dengan **Spring Boot (Java 21)**, **React (TypeScript)**, dan **MySQL 8.4**. Admin mengelola inventaris, meninjau pengajuan, dan mencatat pengembalian. Peminjam bisa melihat jadwal, mengajukan peminjaman, dan mengonfirmasi penerimaan aset.
 
-[Dokumentasi API (Word)](docs/Management-Aset-API.docx) · [Skema SQL](backend/src/main/resources/db/migration/2025_12_23_001_initial_database.sql) · [Data demo](backend/src/main/resources/db/migration/)
+[Dokumentasi API (Word)](docs/Management-Aset-API.docx) · [ERD](#diagram-database) · [Data demo](backend/src/main/resources/db/migration/)
 
 ## Jalankan dengan Docker
 
@@ -35,3 +35,11 @@ API berjalan di `http://127.0.0.1:8081`. Kirim `POST /api/auth/login` dengan JSO
 
 - Jika aplikasi belum terbuka, cek [status API](http://127.0.0.1:8081/actuator/health), `docker compose ps`, dan `docker compose logs --tail=50`.
 - Jalankan `docker compose down` untuk berhenti. Data tetap tersimpan di volume `mysql_data`.
+
+## Diagram database
+
+[![ERD kategori, aset, pengguna, peminjaman, dan riwayat peminjaman](docs/Management-Aset-ERD.png)](docs/Management-Aset-ERD.png)
+
+[Buka ukuran penuh](docs/Management-Aset-ERD.png) · [File draw.io](docs/Interview_sreeya.drawio.svg) · [Skema SQL](backend/src/main/resources/db/migration/2025_12_23_001_initial_database.sql)
+
+Saat admin menyetujui pengajuan, aplikasi menyimpan nama aset dan kategori di `tr_asset_loan_histories`. Riwayat tetap menampilkan nama saat persetujuan meskipun data aset atau kategori berubah.
