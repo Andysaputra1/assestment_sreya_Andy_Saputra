@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { TableControls } from './useTableControls'
 
 const icons = {
+  calendar: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',
   menu: 'M3 6h18M3 12h18M3 18h18',
   plus: 'M12 4v16M4 12h16',
   pencil: 'M15 5l4 4M4 16L17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1z',

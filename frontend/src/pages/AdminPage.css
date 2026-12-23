@@ -309,8 +309,11 @@
 .admin td small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .admin td .compact-info { display: none; }
 .admin .badge { display: inline-block; padding: 5px 12px; font-weight: 550; border-radius: 14px; background: #e9eeec; color: #50635a; font-size: 12px; }
-.admin .APPROVED { background: #dff4e7; color: #16643f; }
-.admin .PENDING, .admin .borrowed { background: #fff0cf; color: #845409; }
+.admin .SCHEDULED { background: #ede7f9; color: #624590; }
+.admin .PENDING { background: #e4eefb; color: #23558b; }
+.admin .BORROWED, .admin .borrowed { background: #fff0cf; color: #845409; }
+.admin .AWAITING_RECEIPT { background: #ffecd9; color: #90450c; }
+.admin small.overdue { display: block; margin-top: 4px; color: #9c343d; }
 .admin button.requested {
   display: inline-flex;
   gap: 2px;
@@ -363,7 +366,7 @@
 .asset-panel > .admin-scroll td:last-child button.text-action { width: 32px; }
 .asset-panel > .admin-scroll td:nth-last-child(-n+2) { padding-block: 0; }
 .asset-panel > .admin-scroll .badge { padding-inline: 8px; }
-.asset-panel > .admin-scroll .badge.PENDING {
+.asset-panel > .admin-scroll .badge.AWAITING_RECEIPT {
   max-width: 112px;
   white-space: normal;
   line-height: 1.3;

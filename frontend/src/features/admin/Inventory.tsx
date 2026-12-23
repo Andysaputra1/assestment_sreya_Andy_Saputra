@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Auth } from '../auth/useAuth'
 import { useToast } from '../../shared/ui/useToast'
@@ -10,6 +10,12 @@ import { statusLockReason, type Asset, type Category } from './types'
 import type { RowAction } from './InventoryDialog'
 
 type InventoryProps = ListProps & { patch: Auth['patch']; onAction: (action: RowAction) => void }
+
+type UserInventoryProps = ListProps & {
+  scope: 'user'
+  period?: { startDate: string; endDate: string }
+  renderAssets: (categoryId?: string) => ReactNode
+}
 
 function RowActions({ row, onAction, onHistory }: {
   row: Category | Asset
@@ -31,7 +37,9 @@ function RowActions({ row, onAction, onHistory }: {
   )
 }
 
-export default function Inventory(props: InventoryProps) {
+export default function Inventory(props: InventoryProps | UserInventoryProps) {
+  const personal = 'renderAssets' in props
+  const period = personal ? props.period : undefined
   const [params, setParams] = useSearchParams()
   const categoryPanel = useRef<HTMLElement>(null)
   const assetPanel = useRef<HTMLElement>(null)
@@ -56,23 +64,26 @@ export default function Inventory(props: InventoryProps) {
   }, [selection])
   const table = useTableControls()
   const { sort, direction, sortable } = useTableSort(table)
-  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction })
+  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction, ...period })
 
   const visible = rows.find(row => String(row.id) === categoryId)
   // A bookmarked category may be outside the visible page.
+  const query = new URLSearchParams(period)
+  if (categoryId) query.set('categoryId', categoryId)
   const lookup = useAdminData<Category>(props, categoryId && !visible && !loading && !error
-    ? 'detail-category?categoryId=' + categoryId : null)
+    ? 'detail-category?' + query : null)
   const selected = visible ?? lookup.data
   const active = all ? undefined : selected
+  const selectedId = all ? undefined : categoryId
 
   return (
-    <div className="inventory">
+    <div className={personal ? 'inventory user-inventory' : 'inventory'}>
       <section className="category-panel" aria-label="Kategori aset" ref={categoryPanel}>
         <TableToolbar controls={table} unit="kategori" searchLabel="Cari kode atau nama kategori" />
         <DataTable controls={table} label="Daftar kategori" rows={rows} total={total}
           loading={loading} error={error} retry={props.retry}
-          empty={table.query ? 'Kategori tidak ditemukan.' : 'Belum ada kategori aset.'}
-          columns={[sortable('code', 'Kode'), sortable('name', 'Nama kategori'), sortable('assetCount', 'Aset'), 'Aksi', '']}
+          empty={table.query ? 'Kategori tidak ditemukan.' : personal ? 'Belum ada aset tersedia.' : 'Belum ada kategori aset.'}
+          columns={[sortable('code', 'Kode'), sortable('name', 'Nama kategori'), sortable('assetCount', 'Aset'), ...(personal ? [] : ['Aksi']), '']}
           renderRow={category => (
             <>
               <td>{category.categoryCode}</td>
@@ -84,7 +95,7 @@ export default function Inventory(props: InventoryProps) {
                 </button>
               </td>
               <td>{category.assetCount === 0 ? '-' : `${category.assetCount} Unit`}</td>
-              <td><RowActions row={category} onAction={props.onAction} /></td>
+              {!personal && <td><RowActions row={category} onAction={props.onAction} /></td>}
               <td className="category-arrow" aria-hidden="true"><Icon name="next" /></td>
             </>
           )} />
@@ -105,7 +116,7 @@ export default function Inventory(props: InventoryProps) {
           )}
         </div>
         {all || categoryId ? (
-          <AssetList key={selection} {...props} categoryId={all ? undefined : categoryId} />
+          personal ? props.renderAssets(selectedId) : <AssetList key={selection} {...props} categoryId={selectedId} />
         ) : (
           <div className="asset-prompt" role="status">
             <Icon name="assets" />
@@ -187,7 +198,7 @@ function AssetList({ categoryId, patch, ...props }: InventoryProps & { categoryI
             <td>{asset.categoryName}</td>
             <td>
               {asset.borrowed ? <span className="badge borrowed">Dipinjam</span> :
-                asset.awaitingReceipt ? <span className="badge PENDING">Menunggu penerimaan</span> :
+                asset.awaitingReceipt ? <span className="badge AWAITING_RECEIPT">Menunggu penerimaan</span> :
                 asset.requested ? (
                 <button className="badge requested" title={`Lihat pengajuan ${asset.assetCode} yang menunggu persetujuan`}
                   onClick={() => openRequests(asset.assetCode)}>Diajukan<Icon name="next" /></button>

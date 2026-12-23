@@ -3,6 +3,7 @@ import type { Auth } from '../auth/useAuth'
 import type { TableControls } from './useTableControls'
 
 export type ListProps = {
+  scope?: 'admin' | 'user'
   get: Auth['get']
   revision: number
   retry: () => void
@@ -10,7 +11,7 @@ export type ListProps = {
 
 type Page<T> = { data: T[]; total: number; limit: number; offset: number }
 
-export function useAdminData<T>({ get, revision }: ListProps, path: string | null, refresh = 0) {
+export function useAdminData<T>({ get, revision, scope = 'admin' }: ListProps, path: string | null, refresh = 0) {
   const [result, setResult] = useState<{ path: string; revision: number; data?: T; error: string }>()
 
   useEffect(() => {
@@ -18,7 +19,7 @@ export function useAdminData<T>({ get, revision }: ListProps, path: string | nul
     const controller = new AbortController()
     const { signal } = controller
 
-    get<T>('/admin/' + path, signal).then(data => {
+    get<T>('/' + scope + '/' + path, signal).then(data => {
       if (!signal.aborted) setResult({ path, revision, data, error: '' })
     }).catch(reason => {
       if (!signal.aborted) {
@@ -27,7 +28,7 @@ export function useAdminData<T>({ get, revision }: ListProps, path: string | nul
       }
     })
     return () => controller.abort()
-  }, [get, revision, path, refresh])
+  }, [get, revision, path, refresh, scope])
 
   if (!result || result.revision !== revision || result.path !== path) {
     return { data: undefined, previous: result?.data, loading: Boolean(path), error: '' }

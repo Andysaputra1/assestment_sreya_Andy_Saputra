@@ -387,7 +387,12 @@ public class AdminRepository {
                 LEFT JOIN ms_users r ON r.id = l.reviewer_id
                 WHERE (:assetCode IS NULL OR l.asset_code = :assetCode)
                   AND (:borrowerId IS NULL OR l.borrower_id = :borrowerId)
-                  AND (:status IS NULL OR l.status = :status)
+                  AND (:status IS NULL OR l.status = :status
+                       OR (l.status = 'APPROVED' AND :status = CASE
+                           WHEN l.received_at IS NOT NULL THEN 'BORROWED'
+                           WHEN l.start_date > CURRENT_DATE THEN 'SCHEDULED'
+                           ELSE 'AWAITING_RECEIPT'
+                       END))
                   AND (:categoryId IS NULL OR a.category_id = :categoryId)
                   AND (:category IS NULL OR COALESCE(h.category_name, c.name) = :category)
                   AND (:search = ''

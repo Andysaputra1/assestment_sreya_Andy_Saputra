@@ -6,7 +6,9 @@ import { DataTable, Icon, TableToolbar } from './Controls'
 import { useTableControls, useTableSort } from './useTableControls'
 import { useAdminData, useAdminList, type ListProps } from './useAdminList'
 import { formatDate } from '../../shared/loanDates'
-import { loanStatuses, type Asset, type Category, type Loan } from './types'
+import { loanStage, loanStatuses } from '../../shared/loanStatus'
+import LoanStatus from '../../shared/ui/LoanStatus'
+import type { Asset, Category, Loan } from './types'
 
 // The API returns local Jakarta timestamps without a UTC offset.
 function formatDateTime(value: string) {
@@ -104,9 +106,7 @@ export default function LoanList({ patch, ...props }: ListProps & { patch: Auth[
               <small className="compact-info">{row.borrowerName} · {formatDate(row.startDate)} – {formatDate(row.endDate)}</small>
             </td>
             <td>{formatDate(row.startDate)}</td><td>{formatDate(row.endDate)}</td>
-            <td><span className={'badge ' + row.status}>{loanStatuses[row.status]}</span>
-              {row.status === 'APPROVED' && <small>{row.receivedAt ? 'Sudah diterima' : 'Menunggu penerimaan'}</small>}
-            </td>
+            <td><LoanStatus loan={row} /></td>
             <td>
               <div className="loan-actions">
                 {row.status === 'PENDING' && <>
@@ -115,7 +115,7 @@ export default function LoanList({ patch, ...props }: ListProps & { patch: Auth[
                   <button aria-label={`Setujui pengajuan ${row.assetCode}`}
                     onClick={() => setReview({ loan: row, decision: 'APPROVED' })}>Setujui</button>
                 </>}
-                {row.status === 'APPROVED' && row.receivedAt && (
+                {loanStage(row) === 'BORROWED' && (
                   <button aria-label={`Tandai ${row.assetCode} sudah dikembalikan`}
                     onClick={() => setReview({ loan: row, decision: 'RETURNED' })}>Dikembalikan</button>
                 )}
@@ -223,7 +223,7 @@ export function LoanHistory({ asset, close, ...props }: ListProps & { asset: Ass
             <td><span className="reviewer-label">Disetujui oleh </span>{loan.reviewerName || '-'}</td>
             <td>{loan.returnedAt
               ? <><small className="return-label">Dikembalikan</small>{formatDateTime(loan.returnedAt)}</>
-              : <span className="badge borrowed">{loan.receivedAt ? 'Dipinjam' : 'Menunggu penerimaan'}</span>}</td>
+              : <LoanStatus loan={loan} />}</td>
           </>
         )} />
     </dialog>
@@ -245,7 +245,7 @@ export function LoanDetail({ loan, close }: { loan: Loan; close: () => void }) {
         <dt>Aset</dt><dd>{loan.assetName} ({loan.assetCode}) · {loan.categoryName}</dd>
         <dt>Periode</dt><dd>{formatDate(loan.startDate)} – {formatDate(loan.endDate)}</dd>
         <dt>Keperluan</dt><dd>{loan.borrowerPurpose}</dd>
-        <dt>Status</dt><dd>{loanStatuses[loan.status]}</dd>
+        <dt>Status</dt><dd><LoanStatus loan={loan} /></dd>
         <dt>Ditinjau oleh</dt><dd>{loan.reviewerName ?? '—'} {loan.reviewedAt && '· ' + formatDateTime(loan.reviewedAt)}</dd>
         <dt>Catatan admin</dt><dd>{loan.adminNote || '—'}</dd>
         {loan.receivedAt && <><dt>Aset diterima</dt><dd>{formatDateTime(loan.receivedAt)}</dd></>}

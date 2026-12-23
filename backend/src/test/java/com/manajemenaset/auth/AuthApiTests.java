@@ -12,6 +12,7 @@ import com.manajemenaset.admin.LoanReviewService;
 import com.manajemenaset.admin.PageRequest;
 import com.manajemenaset.user.Role;
 import com.manajemenaset.user.User;
+import com.manajemenaset.user.UserLoanRepository;
 import com.manajemenaset.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,7 @@ class AuthApiTests {
     }
 
     @MockitoBean UserRepository users;
+    @MockitoBean UserLoanRepository userLoans;
     @MockitoBean AdminRepository adminQueries;
     @MockitoBean LoanReviewService reviews;
     @Autowired PasswordEncoder passwords;
@@ -91,6 +93,31 @@ class AuthApiTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return json.readTree(body).get("token").asString();
+    }
+
+    @Test
+    void availableAssetsAcceptsOnlyCompleteValidPeriods() throws Exception {
+        String path = "/api/user/list-asset";
+        String user = "Bearer " + login(Role.USER);
+        var day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta"));
+        var page = new PageRequest(5, 0, "HP");
+        var asset = new UserLoanRepository.AvailableAsset("HP-001", "Ponsel", "Handphone", false, null, null, null);
+        var result = new AdminRepository.Page<>(List.of(asset), 1, 5, 0);
+        when(userLoans.availableAssets(7, page, null, null, null, "name", "asc")).thenReturn(result);
+        when(userLoans.availableAssets(7, page, day, day, null, "name", "asc")).thenReturn(result);
+        String query = "?search=HP&limit=5";
+        for (String period : List.of("", "&startDate=" + day + "&endDate=" + day)) {
+            mvc.perform(get(path + query + period).header(AUTHORIZATION, user))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].assetCode").value("HP-001"))
+                    .andExpect(jsonPath("$.total").value(1));
+        }
+        for (String period : List.of("startDate=" + day, "endDate=" + day, "startDate=bad&endDate=" + day,
+                "startDate=" + day.minusDays(1) + "&endDate=" + day,
+                "startDate=" + day.plusDays(1) + "&endDate=" + day)) {
+            mvc.perform(get(path + "?" + period).header(AUTHORIZATION, user)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(path).header(AUTHORIZATION, "Bearer " + login(Role.ADMIN)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -383,6 +410,25 @@ class AuthApiTests {
     }
 
     @Test
+    void onlyBorrowersCanReceiveTheirOwnActiveLoansOnce() throws Exception {
+        String path = "/api/user/receive-loan";
+        String user = "Bearer " + login(Role.USER);
+        String admin = "Bearer " + login(Role.ADMIN);
+        mvc.perform(patch(path)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header(AUTHORIZATION, admin)).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/user/return-loan").header(AUTHORIZATION, user)).andExpect(status().isNotFound());
+        mvc.perform(patch(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        var request = patch(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON)
+                .content("{\"loanId\":1,\"borrowerId\":99}");
+        when(userLoans.receiveLoan(7, 1)).thenReturn(UserLoanRepository.Result.SAVED,
+                UserLoanRepository.Result.UNAVAILABLE, UserLoanRepository.Result.NOT_FOUND);
+        mvc.perform(request).andExpect(status().isNoContent());
+        mvc.perform(request).andExpect(status().isConflict());
+        mvc.perform(request).andExpect(status().isNotFound());
+    }
+
+    @Test
     void onlyAdminsCanReturnAReceivedLoanOnce() throws Exception {
         String path = "/api/admin/return-loan";
         String admin = "Bearer " + login(Role.ADMIN);
@@ -398,6 +444,81 @@ class AuthApiTests {
         mvc.perform(request).andExpect(status().isNoContent());
         mvc.perform(request).andExpect(status().isConflict());
         mvc.perform(request).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void userCanBrowseAvailableCategoriesAndSortTheirAssets() throws Exception {
+        String user = "Bearer " + login(Role.USER);
+        String admin = "Bearer " + login(Role.ADMIN);
+        var page = new PageRequest(10, 0, "");
+        var category = new UserLoanRepository.AvailableCategory(2, "HP", "Handphone", 1);
+        var categories = new AdminRepository.Page<>(List.of(category), 1, 10, 0);
+        when(userLoans.availableCategories(7, page, null, null, null, "assetCount", "desc")).thenReturn(categories);
+        when(userLoans.availableCategories(7, new PageRequest(1, 0, ""), null, null, 2L, "name", "asc"))
+                .thenReturn(categories);
+        var asset = new UserLoanRepository.AvailableAsset("HP-001", "Ponsel", "Handphone", true, null, null, null);
+        var approved = new UserLoanRepository.AvailableAsset("HP-002", "Ponsel 2", "Handphone", false,
+                42L, java.time.LocalDate.of(2026, 12, 23), null);
+        when(userLoans.availableAssets(7, page, null, null, 2L, "code", "asc"))
+                .thenReturn(new AdminRepository.Page<>(List.of(asset, approved), 2, 10, 0));
+        mvc.perform(get("/api/user/list-category?sort=assetCount&direction=desc").header(AUTHORIZATION, user))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].assetCount").value(1));
+        mvc.perform(get("/api/user/detail-category?categoryId=2").header(AUTHORIZATION, user))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoryCode").value("HP"));
+        mvc.perform(get("/api/user/list-asset?categoryId=2&sort=code&borrowerId=99").header(AUTHORIZATION, user))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].assetCode").value("HP-001"))
+                .andExpect(jsonPath("$.data[0].requested").value(true))
+                .andExpect(jsonPath("$.data[1].loanId").value(42))
+                .andExpect(jsonPath("$.data[1].startDate").value("2026-12-23"))
+                .andExpect(jsonPath("$.data[1].receivedAt").isEmpty())
+                .andExpect(jsonPath("$.data[0].borrowerId").doesNotExist());
+        for (String path : List.of("list-category", "detail-category?categoryId=2")) {
+            mvc.perform(get("/api/user/" + path).header(AUTHORIZATION, admin)).andExpect(status().isForbidden());
+        }
+        for (String path : List.of("list-category?sort=invalid", "list-asset?sort=assetCount",
+                "list-asset?categoryId=0", "detail-category?categoryId=-1", "list-category?direction=invalid")) {
+            mvc.perform(get("/api/user/" + path).header(AUTHORIZATION, user)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void loanStageFiltersRespectBorrowerScope() throws Exception {
+        String user = "Bearer " + login(Role.USER);
+        String admin = "Bearer " + login(Role.ADMIN);
+        var page = new PageRequest(10, 0, "");
+        for (String status : List.of("APPROVED", "SCHEDULED", "AWAITING_RECEIPT", "BORROWED")) {
+            when(adminQueries.loans(page, new LoanFilter(status, null, null, null, 7L, null, null)))
+                    .thenReturn(new AdminRepository.Page<>(List.of(), 1, 10, 0));
+            when(adminQueries.loans(page, new LoanFilter(status, null, null, null, null, null, null)))
+                    .thenReturn(new AdminRepository.Page<>(List.of(), 2, 10, 0));
+            mvc.perform(get("/api/user/list-loan?status=" + status + "&borrowerId=99").header(AUTHORIZATION, user))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+            mvc.perform(get("/api/admin/list-loan?status=" + status).header(AUTHORIZATION, admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
+        }
+    }
+
+    @Test
+    void userListsAndRequestsLoansWithIdentityFromToken() throws Exception {
+        String user = "Bearer " + login(Role.USER);
+        var page = new PageRequest(10, 0, "");
+        when(adminQueries.loans(page, new LoanFilter(null, null, null, null, 7L, null, null)))
+                .thenReturn(new AdminRepository.Page<>(List.of(), 0, 10, 0));
+        mvc.perform(get("/api/user/list-loan?borrowerId=99").header(AUTHORIZATION, user))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        var day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")).plusDays(1);
+        when(userLoans.requestLoan(7, "HP-001", day, day, "Demo")).thenReturn(
+                UserLoanRepository.Result.SAVED, UserLoanRepository.Result.UNAVAILABLE);
+        String body = """
+                {"assetCode":"HP-001","startDate":"%s","endDate":"%s","borrowerPurpose":" Demo ","borrowerId":99}
+                """;
+        String path = "/api/user/add-loan";
+        var request = post(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON)
+                .content(body.formatted(day, day));
+        mvc.perform(request).andExpect(status().isCreated());
+        mvc.perform(request).andExpect(status().isConflict());
+        mvc.perform(post(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON)
+                .content(body.formatted(day, day.minusDays(1)))).andExpect(status().isBadRequest());
     }
 
     @Test

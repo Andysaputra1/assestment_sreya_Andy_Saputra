@@ -38,7 +38,7 @@
   height: auto;
 }
 
-.login-form, .login-profile {
+.login-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -47,10 +47,6 @@
   margin: 0 clamp(20px, 6.67vw, 32px) 16px;
 }
 
-.login-profile {
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 
 .login-form input {
   width: 100%;

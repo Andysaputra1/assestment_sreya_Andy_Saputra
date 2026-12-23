@@ -6,6 +6,7 @@ import './AdminPage.css'
 
 type PanelProps = {
   auth: Auth
+  personal?: boolean
   assets: boolean
   showAssets: (show: boolean) => void
   pendingCount?: number
@@ -15,12 +16,14 @@ type PanelProps = {
   children?: ReactNode
 }
 
-export default function AssetPanel({ auth, assets, showAssets, pendingCount = 0,
+export default function AssetPanel({ auth, personal, assets, showAssets, pendingCount = 0,
   action, inventory, loans, children }: PanelProps) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const title = 'Manajemen Aset'
-  const role = 'Admin'
-  const description = (assets ? 'Lihat daftar aset dan statusnya berdasarkan kategori.' : 'Lihat semua pengajuan peminjaman dan riwayat pengembalian.')
+  const title = personal ? 'Peminjaman Aset' : 'Manajemen Aset'
+  const role = personal ? 'User' : 'Admin'
+  const description = personal
+    ? (assets ? 'Pilih aset untuk mengajukan peminjaman.' : 'Pantau pengajuan dan konfirmasi saat aset sudah kamu terima.')
+    : (assets ? 'Lihat daftar aset dan statusnya berdasarkan kategori.' : 'Lihat semua pengajuan peminjaman dan riwayat pengembalian.')
 
   return (
     <div className="admin">
@@ -39,7 +42,7 @@ export default function AssetPanel({ auth, assets, showAssets, pendingCount = 0,
       </header>
       <nav id="admin-sidebar" className={menuOpen ? 'sidebar visible' : 'sidebar'} aria-label={'Panel ' + role}>
         <div className="sidebar-title">PANEL {role.toUpperCase()}</div>
-        <NavLink to="/management-aset" onClick={() => setMenuOpen(false)}>
+        <NavLink to={personal ? '/peminjaman-aset' : '/management-aset'} onClick={() => setMenuOpen(false)}>
           <Icon name="assets" />{title}
         </NavLink>
       </nav>
@@ -62,13 +65,14 @@ export default function AssetPanel({ auth, assets, showAssets, pendingCount = 0,
           }}>
           <button role="tab" id="assets-tab" aria-controls="assets-panel" aria-selected={assets}
             tabIndex={assets ? 0 : -1} onClick={() => showAssets(true)}>
-            <Icon name="assets" />Kelola Aset
+            <Icon name="assets" />{personal ? 'Aset Tersedia' : 'Kelola Aset'}
           </button>
           <button role="tab" id="loans-tab" aria-controls="loans-panel" aria-selected={!assets}
             tabIndex={assets ? -1 : 0} onClick={() => showAssets(false)}>
-            <Icon name="loans" />Pengajuan Peminjaman
+            <Icon name="loans" />{personal ? 'Pengajuan Saya' : 'Pengajuan Peminjaman'}
             {pendingCount > 0 && (
-              <span className="pending-count" aria-label={`${pendingCount} pengajuan belum diproses`}>
+              <span className="pending-count" aria-live="polite" aria-label={personal
+                ? `${pendingCount} aset menunggu penerimaan` : `${pendingCount} pengajuan belum diproses`}>
                 {pendingCount}
               </span>
             )}

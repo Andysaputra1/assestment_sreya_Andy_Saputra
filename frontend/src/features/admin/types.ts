@@ -31,13 +31,6 @@ export function statusLockReason(asset: Asset | null) {
   if (asset.scheduled) return 'Aset tidak bisa dinonaktifkan karena sudah ada jadwal peminjaman.'
 }
 
-export const loanStatuses = {
-  PENDING: 'Diajukan',
-  APPROVED: 'Disetujui',
-  REJECTED: 'Ditolak',
-  RETURNED: 'Dikembalikan',
-}
-
 export type Loan = {
   id: number
   assetCode: string
@@ -48,7 +41,7 @@ export type Loan = {
   startDate: string
   endDate: string
   borrowerPurpose: string
-  status: keyof typeof loanStatuses
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED'
   requestedAt: string
   reviewerName: string | null
   reviewedAt: string | null
