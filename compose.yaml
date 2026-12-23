@@ -1,0 +1,65 @@
+name: manajemen-aset
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-manajemen_aset}
+      MYSQL_USER: &db-user ${DB_USER:-aset_app}
+      MYSQL_PASSWORD: &db-password ${DB_PASSWORD:-aset_local}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:${DB_PORT:-3307}:3306"
+    volumes:
+      - ./backend/src/main/resources/db/migration:/docker-entrypoint-initdb.d:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e 'SELECT 1 FROM tr_asset_loans LIMIT 0'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Jakarta
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-manajemen_aset}
+      DB_USER: *db-user
+      DB_PASSWORD: *db-password
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 2s
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://backend:8080
+      USE_POLLING: "true"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
+
+volumes:
+  mysql_data:
