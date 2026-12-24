@@ -12,7 +12,7 @@ Gunakan Docker Desktop atau Docker Engine dengan Docker Compose v2. Jalankan per
 docker compose up -d --build --wait
 ```
 
-Buka **[halaman login](http://127.0.0.1:5173/login)**. Konfigurasi bawaan sudah cukup untuk demo lokal. MySQL otomatis membuat tabel dan mengisi data demo hanya saat database masih kosong.
+Buka **[halaman login](http://127.0.0.1:5173/login)**. File [`.env`](.env) sudah berisi konfigurasi demo lokal. Semua nilainya bersifat publik. MySQL otomatis membuat tabel dan mengisi data demo saat database masih kosong.
 
 | Akun | Password | Peran |
 | --- | --- | --- |
@@ -27,6 +27,8 @@ Buka **[halaman login](http://127.0.0.1:5173/login)**. Konfigurasi bawaan sudah 
 3. Kembali sebagai `user2`. Buka **Pengajuan Saya** dan klik **Aset diterima** setelah menerima barang.
 4. Setelah barang kembali, masuk sebagai `admin` dan klik **Dikembalikan** pada pengajuan tersebut.
 
+**Pinjam lagi dan batalkan.** Saat masih meminjam aset, pilih **Pinjam di hari lain** di tab **Aset Tersedia**. Pilih tanggal kosong untuk membuat transaksi baru. Di **Pengajuan Saya**, klik **Batalkan** pada pengajuan yang masih berstatus **Diajukan**. Setelah dikonfirmasi, tanggal itu tersedia lagi dan pinjaman lama tetap berjalan.
+
 **Uji bentrok jadwal** dengan membuka `HP-002` sebagai `user2` pada database baru. Tanggal yang sudah dipesan oleh `user` tampak pudar dan tidak bisa dipilih. Jika tanggal 7–8 sudah dipesan, rentang 3–9 juga ditolak. Rentang 3–6 atau 9–10 bisa dipilih jika masih kosong.
 
 ## API dan pengoperasian
@@ -35,11 +37,12 @@ API berjalan di `http://127.0.0.1:8081`. Kirim `POST /api/auth/login` dengan JSO
 
 - Jika aplikasi belum terbuka, cek [status API](http://127.0.0.1:8081/actuator/health), `docker compose ps`, dan `docker compose logs --tail=50`.
 - Jalankan `docker compose down` untuk berhenti. Data tetap tersimpan di volume `mysql_data`.
+- Jika memakai database dari versi sebelum fitur pembatalan, jalankan [migrasi pembatalan](backend/src/main/resources/db/migration/2026_12_24_005_loan_cancellation.sql) satu kali di MySQL. Database baru sudah menyertakannya.
 
 ## Diagram database
 
 [![ERD kategori, aset, pengguna, peminjaman, dan riwayat peminjaman](docs/Management-Aset-ERD.png)](docs/Management-Aset-ERD.png)
 
-[Buka ukuran penuh](docs/Management-Aset-ERD.png) · [File draw.io](docs/Interview_sreeya.drawio.svg) · [Skema SQL](backend/src/main/resources/db/migration/2025_12_23_001_initial_database.sql)
+[Buka ukuran penuh](docs/Management-Aset-ERD.png) · [File draw.io](docs/Interview_sreeya.drawio.svg) · [Skema awal](backend/src/main/resources/db/migration/2025_12_23_001_initial_database.sql) · [Migrasi pembatalan](backend/src/main/resources/db/migration/2026_12_24_005_loan_cancellation.sql)
 
 Saat admin menyetujui pengajuan, aplikasi menyimpan nama aset dan kategori di `tr_asset_loan_histories`. Riwayat tetap menampilkan nama saat persetujuan meskipun data aset atau kategori berubah.
