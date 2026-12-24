@@ -21,7 +21,9 @@ type Available = Pick<Asset, 'assetCode' | 'name' | 'categoryName' | 'requested'
   startDate: string | null
   receivedAt: string | null
 }
-type Action = { asset: Available } | { loan: Pick<Loan, 'id' | 'assetName' | 'assetCode'> }
+type Action = { asset: Available }
+  | { loan: Pick<Loan, 'id' | 'assetName' | 'assetCode'>; mode: 'receive' }
+  | { loan: Loan; mode: 'cancel' }
 type TableProps = ListProps & { scope: 'user'; open: (action: Action) => void }
 
 export default function UserPage({ auth }: { auth: Auth }) {
@@ -49,7 +51,9 @@ export default function UserPage({ auth }: { auth: Auth }) {
         renderAssets={(categoryId?: string) => <AvailableAssets key={categoryId ?? 'all'} {...props}
           categoryId={categoryId} />} />}
       loans={<MyLoans {...props} />}>
-      {action && <LoanDialog action={action} auth={auth} close={() => setAction(null)} saved={retry} />}
+      {action && ('asset' in action
+        ? <RequestDialog asset={action.asset} auth={auth} close={() => setAction(null)} saved={retry} />
+        : <ConfirmDialog action={action} auth={auth} close={() => setAction(null)} saved={retry} />)}
     </AssetPanel>
   )
 }
@@ -63,14 +67,20 @@ function AssetAction({ asset, open }: {
     : scheduled ? 'Terjadwal' : loanId != null ? 'Aset diterima' : 'Ajukan'
 
   return (
-    <button className="request-asset" aria-label={label + ' ' + assetCode}
-      disabled={requested || Boolean(receivedAt || scheduled)}
-      onClick={() => loanId != null
-        ? open({ loan: { id: loanId, assetName: name, assetCode } })
-        : open({ asset })}>
-      {label}
-      {scheduled && <small>Mulai {formatDate(startDate)}</small>}
-    </button>
+    <div className="asset-actions">
+      <button className="request-asset" aria-label={label + ' ' + assetCode}
+        disabled={requested || Boolean(receivedAt || scheduled)}
+        onClick={() => loanId != null
+          ? open({ mode: 'receive', loan: { id: loanId, assetName: name, assetCode } })
+          : open({ asset })}>
+        {label}
+        {scheduled && <small>Mulai {formatDate(startDate)}</small>}
+      </button>
+      {receivedAt && (
+        <button className="request-asset" aria-label={'Pinjam di hari lain ' + assetCode}
+          onClick={() => open({ asset })}>Pinjam di hari lain</button>
+      )}
+    </div>
   )
 }
 
@@ -127,8 +137,11 @@ function MyLoans(props: TableProps) {
           <td>{formatDate(loan.startDate)} – {formatDate(loan.endDate)}</td>
           <td><LoanStatus loan={loan} /></td>
           <td><div className="loan-actions">
+            {loan.status === 'PENDING' &&
+              <button className="reject-loan" aria-label={'Batalkan pengajuan ' + loan.assetCode}
+                onClick={() => props.open({ mode: 'cancel', loan })}>Batalkan</button>}
             {loanStage(loan) === 'AWAITING_RECEIPT' &&
-              <button onClick={() => props.open({ loan })}>Aset diterima</button>}
+              <button onClick={() => props.open({ mode: 'receive', loan })}>Aset diterima</button>}
             <button className="text-action" aria-label={'Detail pengajuan ' + loan.assetCode}
               onClick={() => setDetail(loan)}><Icon name="eye" /></button>
           </div></td>
@@ -138,46 +151,93 @@ function MyLoans(props: TableProps) {
   )
 }
 
-function LoanDialog({ action, auth, close, saved }: {
-  action: Action; auth: Auth; close: () => void; saved: () => void
+type DialogProps = { auth: Auth; close: () => void; saved: () => void }
+
+function ConfirmDialog({ action, auth, close, saved }: DialogProps & {
+  action: Exclude<Action, { asset: Available }>
 }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [saving, setSaving] = useState(false)
+  const notify = useToast()
+  const cancelling = action.mode === 'cancel'
+  const { id, assetName, assetCode } = action.loan
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    try {
+      await auth.patch(cancelling ? '/user/cancel-loan' : '/user/receive-loan', { loanId: id })
+      notify('success', cancelling ? 'Pengajuan berhasil dibatalkan.' : 'Penerimaan aset berhasil dicatat.')
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : 'Permintaan gagal. Coba lagi.')
+      if (!(error instanceof HttpError && (error.status === 409 || error.status === 404))) {
+        setSaving(false)
+        return
+      }
+    }
+    close()
+    saved()
+  }
+
+  return (
+    <dialog ref={dialog} aria-labelledby="confirm-title" className="add-dialog review-dialog loan-request"
+      onCancel={event => { if (saving) event.preventDefault() }} onClose={close}>
+      <div className="section-title">
+        <h2 id="confirm-title">{cancelling ? 'Batalkan pengajuan' : 'Konfirmasi penerimaan'}</h2>
+        <button className="text-action" aria-label="Tutup" disabled={saving} onClick={close}><Icon name="close" /></button>
+      </div>
+      <form onSubmit={submit}>
+        <p>{cancelling ? 'Batalkan pengajuan ' : 'Kamu sudah menerima '}
+          <strong>{assetName} ({assetCode})</strong>
+          {cancelling && ` untuk ${formatDate(action.loan.startDate)} – ${formatDate(action.loan.endDate)}`}?</p>
+        <div className="add-actions">
+          <button type="button" onClick={close} disabled={saving}>{cancelling ? 'Kembali' : 'Batal'}</button>
+          <button type="submit" disabled={saving} className={cancelling ? 'confirm-delete' : undefined}>
+            {saving ? 'Menyimpan…' : cancelling ? 'Ya, batalkan' : 'Ya, sudah diterima'}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
+function RequestDialog({ asset, auth, close, saved }: DialogProps & { asset: Available }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [saving, setSaving] = useState(false)
   const [range, setRange] = useState<DateRange>({ start: '', end: '' })
   const { start, end } = range
   const [purpose, setPurpose] = useState('')
   const notify = useToast()
-  const receiving = 'loan' in action
-  const name = receiving ? action.loan.assetName : action.asset.name
-  const code = receiving ? action.loan.assetCode : action.asset.assetCode
+  const { name, assetCode: code } = asset
   const [revision, setRevision] = useState(0)
   const retry = () => setRevision(value => value + 1)
   const schedule = useAdminData<BlockedPeriod[]>({ scope: 'user', get: auth.get, revision, retry },
-    receiving ? null : 'asset-schedule?assetCode=' + encodeURIComponent(code))
+    'asset-schedule?assetCode=' + encodeURIComponent(code))
   const periods = schedule.data ?? []
   const overdue = periods.some(period => period.overdue)
   const overlaps = start && periods.some(period => start <= period.endDate && (end || start) >= period.startDate)
-  const blocked = !receiving && (!schedule.data || !start || !end || overdue || Boolean(overlaps))
+  const blocked = !schedule.data || !start || !end || overdue || Boolean(overlaps)
   useEffect(() => { dialog.current?.showModal() }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving || blocked) return
-    if (!receiving && (start < today() || end < start || !purpose.trim())) {
+    if (start < today() || end < start || !purpose.trim()) {
       notify('error', 'Periksa periode pinjam dan isi keperluan peminjaman.')
       return
     }
     setSaving(true)
     try {
-      if (receiving) await auth.patch('/user/receive-loan', { loanId: action.loan.id })
-      else await auth.post('/user/add-loan', {
+      await auth.post('/user/add-loan', {
         assetCode: code, startDate: start, endDate: end, borrowerPurpose: purpose.trim(),
       })
-      notify('success', receiving ? 'Penerimaan aset berhasil dicatat.' : 'Aset berhasil diajukan.')
+      notify('success', 'Aset berhasil diajukan.')
       close()
       saved()
     } catch (error) {
-      if (!receiving && error instanceof HttpError && error.status === 409) {
+      if (error instanceof HttpError && error.status === 409) {
         setRange({ start: '', end: '' })
         retry()
       }
@@ -190,27 +250,26 @@ function LoanDialog({ action, auth, close, saved }: {
     <dialog ref={dialog} aria-labelledby="request-title" className="add-dialog review-dialog loan-request"
       onCancel={event => { if (saving) event.preventDefault() }} onClose={close}>
       <div className="section-title">
-        <h2 id="request-title">{receiving ? 'Konfirmasi penerimaan' : 'Ajukan peminjaman'}</h2>
+        <h2 id="request-title">{asset.receivedAt ? 'Pinjam di hari lain' : 'Ajukan peminjaman'}</h2>
         <button className="text-action" aria-label="Tutup" disabled={saving} onClick={close}><Icon name="close" /></button>
       </div>
       <form onSubmit={submit}>
-        <p>{receiving && 'Kamu sudah menerima '}<strong>{name} ({code})</strong>{receiving && '?'}</p>
-        {!receiving && <>
-          {schedule.loading && <p role="status">Memeriksa jadwal aset…</p>}
-          {schedule.error && <div role="alert">{schedule.error} <button type="button" onClick={retry}>Coba lagi</button></div>}
-          {overdue && <p role="alert">Aset ini belum dikembalikan setelah lewat tenggat. Pengajuan bisa dibuat setelah admin mencatat pengembalian.</p>}
-          {schedule.data && !overdue && <>
-            <LoanCalendar schedule={periods} range={range} onChange={setRange} saving={saving} />
-            {overlaps && <p role="alert">Periode ini bentrok dengan jadwal aset. Pilih tanggal lain.</p>}
-          </>}
-          <label>Keperluan
-            <textarea required rows={2} maxLength={5000} value={purpose}
-              onChange={event => setPurpose(event.target.value)} placeholder="Tulis keperluan peminjaman…" />
-          </label>
+        <p><strong>{name} ({code})</strong>
+          {asset.receivedAt && ' · Pengajuan baru ini tidak mengubah pinjaman yang sedang berjalan.'}</p>
+        {schedule.loading && <p role="status">Memeriksa jadwal aset…</p>}
+        {schedule.error && <div role="alert">{schedule.error} <button type="button" onClick={retry}>Coba lagi</button></div>}
+        {overdue && <p role="alert">Aset ini belum dikembalikan setelah lewat tenggat. Pengajuan bisa dibuat setelah admin mencatat pengembalian.</p>}
+        {schedule.data && !overdue && <>
+          <LoanCalendar schedule={periods} range={range} onChange={setRange} saving={saving} />
+          {overlaps && <p role="alert">Periode ini bentrok dengan jadwal aset. Pilih tanggal lain.</p>}
         </>}
+        <label>Keperluan
+          <textarea required rows={2} maxLength={5000} value={purpose}
+            onChange={event => setPurpose(event.target.value)} placeholder="Tulis keperluan peminjaman…" />
+        </label>
         <div className="add-actions">
           <button type="button" onClick={close} disabled={saving}>Batal</button>
-          <button type="submit" disabled={saving || blocked}>{saving ? 'Menyimpan…' : receiving ? 'Ya, sudah diterima' : 'Kirim pengajuan'}</button>
+          <button type="submit" disabled={saving || blocked}>{saving ? 'Menyimpan…' : 'Kirim pengajuan'}</button>
         </div>
       </form>
     </dialog>

@@ -41,11 +41,12 @@ export type Loan = {
   startDate: string
   endDate: string
   borrowerPurpose: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED' | 'CANCELLED'
   requestedAt: string
   reviewerName: string | null
   reviewedAt: string | null
   adminNote: string | null
   receivedAt: string | null
   returnedAt: string | null
+  cancelledAt: string | null
 }

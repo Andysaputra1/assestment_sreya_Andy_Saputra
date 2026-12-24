@@ -30,7 +30,8 @@ public class AdminRepository {
     public record Loan(long id, String assetCode, String assetName, String categoryName,
                        String borrowerName, String borrowerUsername, LocalDate startDate, LocalDate endDate,
                        String borrowerPurpose, String status, LocalDateTime requestedAt,
-                       String reviewerName, LocalDateTime reviewedAt, String adminNote, LocalDateTime receivedAt, LocalDateTime returnedAt) {}
+                       String reviewerName, LocalDateTime reviewedAt, String adminNote, LocalDateTime receivedAt,
+                       LocalDateTime returnedAt, LocalDateTime cancelledAt) {}
 
     private final JdbcClient jdbc;
 
@@ -378,7 +379,7 @@ public class AdminRepository {
                        COALESCE(h.category_name, c.name) AS category_name,
                        b.full_name AS borrower_name, b.username AS borrower_username,
                        l.start_date, l.end_date, l.borrower_purpose, l.status, l.requested_at,
-                       r.full_name AS reviewer_name, l.reviewed_at, l.admin_note, l.received_at, l.returned_at
+                       r.full_name AS reviewer_name, l.reviewed_at, l.admin_note, l.received_at, l.returned_at, l.cancelled_at
                 FROM tr_asset_loans l
                 JOIN ms_assets a ON a.asset_code = l.asset_code
                 JOIN ms_categories c ON c.id = a.category_id
@@ -423,7 +424,7 @@ public class AdminRepository {
                        COALESCE(h.category_name, c.name) AS category_name,
                        b.full_name AS borrower_name, b.username AS borrower_username,
                        l.start_date, l.end_date, l.borrower_purpose, l.status, l.requested_at,
-                       r.full_name AS reviewer_name, l.reviewed_at, l.admin_note, l.received_at, l.returned_at
+                       r.full_name AS reviewer_name, l.reviewed_at, l.admin_note, l.received_at, l.returned_at, l.cancelled_at
                 FROM tr_asset_loans l
                 JOIN ms_assets a ON a.asset_code = l.asset_code
                 JOIN ms_categories c ON c.id = a.category_id

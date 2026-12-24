@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Auth } from '../features/auth/useAuth'
 import AssetPanel from './AssetPanel'
@@ -17,6 +17,14 @@ export default function AdminPage({ auth }: { auth: Auth }) {
   const pending = useAdminData<{ total: number }>({ get: auth.get, revision, retry },
     'list-loan?status=PENDING&limit=1', Number(assets))
   const pendingCount = pending.data?.total ?? pending.previous?.total ?? 0
+
+  useEffect(() => {
+    function refresh() {
+      setRevision(value => value + 1)
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   function saved() {
     if (action?.mode === 'delete' && 'id' in action.row) {

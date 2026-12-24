@@ -432,6 +432,24 @@ class AuthApiTests {
     }
 
     @Test
+    void onlyBorrowersCanCancelTheirOwnPendingRequests() throws Exception {
+        String path = "/api/user/cancel-loan";
+        String user = "Bearer " + login(Role.USER);
+        mvc.perform(patch(path)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header(AUTHORIZATION, "Bearer " + login(Role.ADMIN)))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON).content("{\"loanId\":0}"))
+                .andExpect(status().isBadRequest());
+        var request = patch(path).header(AUTHORIZATION, user).contentType(APPLICATION_JSON)
+                .content("{\"loanId\":1,\"borrowerId\":99}");
+        when(userLoans.cancelLoan(7, 1)).thenReturn(UserLoanRepository.Result.SAVED,
+                UserLoanRepository.Result.UNAVAILABLE, UserLoanRepository.Result.NOT_FOUND);
+        mvc.perform(request).andExpect(status().isNoContent());
+        mvc.perform(request).andExpect(status().isConflict());
+        mvc.perform(request).andExpect(status().isNotFound());
+    }
+
+    @Test
     void onlyBorrowersCanReceiveTheirOwnActiveLoansOnce() throws Exception {
         String path = "/api/user/receive-loan";
         String user = "Bearer " + login(Role.USER);

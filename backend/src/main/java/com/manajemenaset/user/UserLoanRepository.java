@@ -152,6 +152,16 @@ public class UserLoanRepository {
     }
 
     @Transactional
+    public Result cancelLoan(long borrowerId, long loanId) {
+        int changed = jdbc.sql("""
+                UPDATE tr_asset_loans
+                SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND borrower_id = ? AND status = 'PENDING'
+                """).param(loanId).param(borrowerId).update();
+        return updateResult(changed, borrowerId, loanId);
+    }
+
+    @Transactional
     public Result receiveLoan(long borrowerId, long loanId) {
         int changed = jdbc.sql("""
                 UPDATE tr_asset_loans
@@ -159,6 +169,10 @@ public class UserLoanRepository {
                 WHERE id = ? AND borrower_id = ? AND status = 'APPROVED'
                   AND start_date <= CURRENT_DATE AND received_at IS NULL AND returned_at IS NULL
                 """).param(loanId).param(borrowerId).update();
+        return updateResult(changed, borrowerId, loanId);
+    }
+
+    private Result updateResult(int changed, long borrowerId, long loanId) {
         if (changed == 1) return Result.SAVED;
 
         boolean ownLoan = jdbc.sql("""

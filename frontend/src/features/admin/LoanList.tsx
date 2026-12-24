@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Auth } from '../auth/useAuth'
 import { useToast } from '../../shared/ui/useToast'
+import { HttpError } from '../../shared/api/client'
 import { DataTable, Icon, TableToolbar } from './Controls'
 import { useTableControls, useTableSort } from './useTableControls'
 import { useAdminData, useAdminList, type ListProps } from './useAdminList'
@@ -155,6 +156,10 @@ function ReviewDialog({ loan, decision, patch, close, onSaved }: Review & {
         : `Pengajuan ${loan.assetCode} berhasil ${rejecting ? 'ditolak' : 'disetujui'}.`)
       onSaved()
     } catch (reason) {
+      if (reason instanceof HttpError && (reason.status === 409 || reason.status === 404)) {
+        dialog.current?.close()
+        onSaved()
+      }
       notify('error', reason instanceof Error ? reason.message : 'Keputusan gagal disimpan. Silakan coba lagi.')
       setSaving(false)
     }
@@ -246,8 +251,14 @@ export function LoanDetail({ loan, close }: { loan: Loan; close: () => void }) {
         <dt>Periode</dt><dd>{formatDate(loan.startDate)} – {formatDate(loan.endDate)}</dd>
         <dt>Keperluan</dt><dd>{loan.borrowerPurpose}</dd>
         <dt>Status</dt><dd><LoanStatus loan={loan} /></dd>
-        <dt>Ditinjau oleh</dt><dd>{loan.reviewerName ?? '—'} {loan.reviewedAt && '· ' + formatDateTime(loan.reviewedAt)}</dd>
-        <dt>Catatan admin</dt><dd>{loan.adminNote || '—'}</dd>
+        {loan.cancelledAt ? (
+          <><dt>Dibatalkan</dt><dd>{formatDateTime(loan.cancelledAt)}</dd></>
+        ) : (
+          <>
+            <dt>Ditinjau oleh</dt><dd>{loan.reviewerName ?? '—'} {loan.reviewedAt && '· ' + formatDateTime(loan.reviewedAt)}</dd>
+            <dt>Catatan admin</dt><dd>{loan.adminNote || '—'}</dd>
+          </>
+        )}
         {loan.receivedAt && <><dt>Aset diterima</dt><dd>{formatDateTime(loan.receivedAt)}</dd></>}
         {loan.returnedAt && <><dt>Dikembalikan</dt><dd>{formatDateTime(loan.returnedAt)}</dd></>}
       </dl>

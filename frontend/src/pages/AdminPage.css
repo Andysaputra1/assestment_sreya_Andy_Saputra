@@ -325,6 +325,7 @@
 .admin button.requested svg { width: 12px; height: 12px; }
 .admin button.requested:hover:not(:disabled) { background: #d4e6fc; }
 .admin .REJECTED { background: #fce5e6; color: #9c343d; }
+.admin .CANCELLED { background: #eceef1; color: #555e6b; }
 .admin .RETURNED { background: #e4eefb; color: #345a8e; }
 .loan-panel > .admin-scroll tr > :last-child { width: 186px; }
 .loan-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }

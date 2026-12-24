@@ -7,6 +7,7 @@ export const loanStatuses = {
   AWAITING_RECEIPT: 'Menunggu penerimaan',
   BORROWED: 'Dipinjam',
   REJECTED: 'Ditolak',
+  CANCELLED: 'Dibatalkan',
   RETURNED: 'Dikembalikan',
 }
 

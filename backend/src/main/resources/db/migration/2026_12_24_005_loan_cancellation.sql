@@ -1,0 +1,4 @@
+ALTER TABLE tr_asset_loans
+    MODIFY COLUMN status ENUM('PENDING', 'APPROVED', 'REJECTED', 'RETURNED', 'CANCELLED')
+        NOT NULL DEFAULT 'PENDING',
+    ADD COLUMN cancelled_at DATETIME AFTER returned_at;

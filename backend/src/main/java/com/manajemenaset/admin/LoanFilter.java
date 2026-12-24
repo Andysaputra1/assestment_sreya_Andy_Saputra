@@ -13,5 +13,5 @@ public record LoanFilter(
         @Pattern(regexp = "assetName|startDate|endDate") String sort,
         @Pattern(regexp = "asc|desc") String direction) {
     public static final String STATUSES =
-            "PENDING|APPROVED|SCHEDULED|AWAITING_RECEIPT|BORROWED|REJECTED|RETURNED";
+            "PENDING|APPROVED|SCHEDULED|AWAITING_RECEIPT|BORROWED|REJECTED|RETURNED|CANCELLED";
 }

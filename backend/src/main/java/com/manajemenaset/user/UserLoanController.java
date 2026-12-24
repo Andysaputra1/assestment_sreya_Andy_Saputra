@@ -41,7 +41,7 @@ class UserLoanController {
     record RequestLoan(@NotBlank @Size(max = 255) String assetCode,
                        @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                        @NotBlank @Size(max = 5000) String borrowerPurpose) {}
-    record ReceiveLoan(@Positive long loanId) {}
+    record LoanAction(@Positive long loanId) {}
     record Message(String message) {}
 
     private static boolean validPeriod(LocalDate start, LocalDate end) {
@@ -117,8 +117,19 @@ class UserLoanController {
         };
     }
 
+    @PatchMapping("/cancel-loan")
+    ResponseEntity<Message> cancelLoan(@Valid @RequestBody LoanAction input, @AuthenticationPrincipal Jwt token) {
+        return switch (loans.cancelLoan(Long.parseLong(token.getSubject()), input.loanId())) {
+            case SAVED -> ResponseEntity.noContent().build();
+            case NOT_FOUND -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new Message("Pengajuan tidak ditemukan."));
+            case UNAVAILABLE -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new Message("Pengajuan sudah diproses atau dibatalkan."));
+        };
+    }
+
     @PatchMapping("/receive-loan")
-    ResponseEntity<Message> receiveLoan(@Valid @RequestBody ReceiveLoan input, @AuthenticationPrincipal Jwt token) {
+    ResponseEntity<Message> receiveLoan(@Valid @RequestBody LoanAction input, @AuthenticationPrincipal Jwt token) {
         return switch (loans.receiveLoan(Long.parseLong(token.getSubject()), input.loanId())) {
             case SAVED -> ResponseEntity.noContent().build();
             case NOT_FOUND -> ResponseEntity.status(HttpStatus.NOT_FOUND)

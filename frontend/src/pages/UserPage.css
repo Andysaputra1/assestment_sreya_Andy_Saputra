@@ -1,4 +1,5 @@
-.user-inventory .request-asset { font-size: 13px; height: 32px; margin-block: 5px; }
+.user-inventory .asset-actions { display: inline-flex; align-items: center; gap: 6px; min-width: max-content; }
+.user-inventory .request-asset { font-size: 13px; height: 32px; margin-block: 5px; padding-inline: 8px; }
 .user-inventory .request-asset:disabled {
   height: auto;
   min-height: 32px;
@@ -12,14 +13,26 @@
   cursor: not-allowed;
 }
 .user-inventory .category-panel :is(th, td):last-child { width: 22px; }
+@container (650px < width <= 730px) {
+  .user-inventory .asset-actions:has(button + button) button:disabled {
+    max-width: 105px;
+    white-space: normal;
+  }
+}
 @container (max-width: 650px) {
+  .user-inventory .asset-actions:has(button + button) {
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 5px;
+  }
+  .user-inventory .asset-actions:has(button + button) button { margin-block: 0; }
   .user-inventory .asset-panel .table-toolbar { flex-wrap: wrap; }
   .user-inventory .asset-panel .table-toolbar .compact-code-sort { margin-left: auto; }
 }
 @container (max-width: 360px) {
   .user-inventory .asset-panel > .admin-scroll tr { grid-template-columns: minmax(0, 1fr) auto; }
   .user-inventory .asset-panel > .admin-scroll tr > :nth-child(3) { grid-column: 1; }
-  .user-inventory .request-asset:disabled { max-width: 102px; height: auto; padding: 6px; white-space: normal; }
+  .user-inventory .request-asset { max-width: 112px; height: auto; padding: 6px; white-space: normal; }
   .user-inventory .asset-panel > .admin-scroll tr > :last-child { text-align: center; }
 }
 
