@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.manajemenaset.admin.AdminRepository.Page;
 import com.manajemenaset.admin.PageRequest;
@@ -26,82 +27,105 @@ public class UserLoanRepository {
     public record AvailableAsset(String assetCode, String name, String categoryName, boolean requested,
                                  Long loanId, LocalDate startDate, LocalDateTime receivedAt) {}
 
+    // Only needed when the API caller supplies a date range.
+    private static final String EXCLUDE_OTHER_BOOKINGS = """
+            AND NOT EXISTS (
+                SELECT 1 FROM tr_asset_loans l
+                WHERE l.asset_code = a.asset_code AND l.borrower_id <> :borrowerId
+                  AND l.status IN ('PENDING', 'APPROVED')
+                  AND l.start_date <= :end
+                  AND (l.end_date >= :start OR (l.status = 'APPROVED' AND l.end_date < CURRENT_DATE))
+            )
+            """;
+
     @Transactional(readOnly = true)
     public Page<AvailableCategory> availableCategories(long borrowerId, PageRequest page, LocalDate start, LocalDate end,
                                                        Long categoryId, String sort, String direction) {
         String column = switch (sort) {
-            case "code" -> "category_code";
+            case "code" -> "c.category_code";
             case "assetCount" -> "asset_count";
-            default -> "category_name";
+            default -> "c.name";
         };
+        String order = "desc".equals(direction) ? "DESC" : "ASC";
+
         String sql = """
-                SELECT category_id AS id, category_code, category_name AS name, COUNT(*) AS asset_count
-                FROM available
-                WHERE :search = '' OR LOCATE(:search, category_name) > 0 OR LOCATE(:search, category_code) > 0
-                GROUP BY category_id, category_code, category_name
-                ORDER BY %s %s, category_name, category_id
-                """.formatted(column, "desc".equals(direction) ? "DESC" : "ASC");
-        return availablePage(borrowerId, page, start, end, categoryId, sql, AvailableCategory.class);
+                SELECT c.id, c.category_code, c.name, COUNT(*) AS asset_count
+                FROM ms_categories c
+                JOIN ms_assets a ON a.category_id = c.id
+                WHERE c.deleted_at IS NULL AND a.deleted_at IS NULL AND a.status = 1
+                  AND (:categoryId IS NULL OR c.id = :categoryId)
+                  AND (:search = ''
+                       OR LOCATE(:search, c.name) > 0
+                       OR LOCATE(:search, c.category_code) > 0)
+                  %s
+                GROUP BY c.id, c.category_code, c.name
+                ORDER BY %s %s, c.name, c.id
+                """.formatted(start == null ? "" : EXCLUDE_OTHER_BOOKINGS, column, order);
+
+        var params = listParams(page.search(), borrowerId, categoryId, start, end);
+        return fetchPage(page, AvailableCategory.class, sql, params);
     }
 
     @Transactional(readOnly = true)
     public Page<AvailableAsset> availableAssets(long borrowerId, PageRequest page, LocalDate start, LocalDate end,
                                                  Long categoryId, String sort, String direction) {
-        String sql = """
-                SELECT asset_code, name, category_name, requested, loan_id, start_date, received_at
-                FROM available
-                WHERE :search = '' OR LOCATE(:search, name) > 0 OR LOCATE(:search, asset_code) > 0
-                      OR LOCATE(:search, category_name) > 0 OR LOCATE(:search, category_code) > 0
-                ORDER BY %s %s, asset_code
-                """.formatted("code".equals(sort) ? "asset_code" : "name",
-                        "desc".equals(direction) ? "DESC" : "ASC");
-        return availablePage(borrowerId, page, start, end, categoryId, sql, AvailableAsset.class);
-    }
+        String column = "code".equals(sort) ? "a.asset_code" : "a.name";
+        String order = "desc".equals(direction) ? "DESC" : "ASC";
 
-    // Both panels count the same units, including when a period is selected.
-    private <T> Page<T> availablePage(long borrowerId, PageRequest page, LocalDate start, LocalDate end,
-                                       Long categoryId, String selection, Class<T> type) {
+        // Pick one loan for the main action even when the borrower has several bookings.
         String sql = """
-                WITH my_loans AS (
-                    SELECT id, asset_code, status, start_date, received_at,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY asset_code
-                               ORDER BY CASE
-                                   WHEN status = 'APPROVED' AND start_date <= CURRENT_DATE THEN 1
-                                   WHEN status = 'PENDING' THEN 2
-                                   ELSE 3
-                               END, start_date, id
-                           ) AS priority_no
+                SELECT a.asset_code, a.name, c.name AS category_name,
+                       COALESCE(m.status = 'PENDING', FALSE) AS requested,
+                       CASE WHEN m.status = 'APPROVED' THEN m.id END AS loan_id,
+                       m.start_date, m.received_at
+                FROM ms_assets a
+                JOIN ms_categories c ON c.id = a.category_id
+                LEFT JOIN tr_asset_loans m ON m.id = (
+                    SELECT id
                     FROM tr_asset_loans
-                    WHERE borrower_id = :borrowerId AND status IN ('PENDING', 'APPROVED')
+                    WHERE asset_code = a.asset_code AND borrower_id = :borrowerId
+                      AND status IN ('PENDING', 'APPROVED')
                       AND (:start IS NULL OR (start_date <= :end AND end_date >= :start)
                            OR (status = 'APPROVED' AND end_date < CURRENT_DATE))
-                ), available AS (
-                    SELECT a.asset_code, a.name, c.id AS category_id, c.category_code, c.name AS category_name,
-                           COALESCE(m.status = 'PENDING', FALSE) AS requested,
-                           CASE WHEN m.status = 'APPROVED' THEN m.id END AS loan_id,
-                           m.start_date, m.received_at
-                    FROM ms_assets a
-                    JOIN ms_categories c ON c.id = a.category_id
-                    LEFT JOIN my_loans m ON m.asset_code = a.asset_code AND m.priority_no = 1
-                    WHERE a.status = 1 AND a.deleted_at IS NULL AND c.deleted_at IS NULL
-                      AND (:categoryId IS NULL OR a.category_id = :categoryId)
-                      AND (:start IS NULL OR NOT EXISTS (
-                          SELECT 1 FROM tr_asset_loans l
-                          WHERE l.asset_code = a.asset_code AND l.borrower_id <> :borrowerId
-                            AND l.status IN ('PENDING', 'APPROVED') AND l.start_date <= :end
-                            AND (l.end_date >= :start OR (l.status = 'APPROVED' AND l.end_date < CURRENT_DATE))
-                      ))
+                    ORDER BY CASE
+                        WHEN status = 'APPROVED' AND start_date <= CURRENT_DATE THEN 1
+                        WHEN status = 'PENDING' THEN 2
+                        ELSE 3
+                    END, start_date, id
+                    LIMIT 1
                 )
-                """ + selection;
+                WHERE a.status = 1 AND a.deleted_at IS NULL AND c.deleted_at IS NULL
+                  AND (:categoryId IS NULL OR a.category_id = :categoryId)
+                  AND (:search = ''
+                       OR LOCATE(:search, a.name) > 0
+                       OR LOCATE(:search, a.asset_code) > 0
+                       OR LOCATE(:search, c.name) > 0
+                       OR LOCATE(:search, c.category_code) > 0)
+                  %s
+                ORDER BY %s %s, a.asset_code
+                """.formatted(start == null ? "" : EXCLUDE_OTHER_BOOKINGS, column, order);
+
+        var params = listParams(page.search(), borrowerId, categoryId, start, end);
+        return fetchPage(page, AvailableAsset.class, sql, params);
+    }
+
+    private Map<String, Object> listParams(String search, long borrowerId, Long categoryId, LocalDate start, LocalDate end) {
         var params = new HashMap<String, Object>();
+        params.put("search", search);
         params.put("borrowerId", borrowerId);
-        params.put("search", page.search());
         params.put("categoryId", categoryId);
         params.put("start", start);
         params.put("end", end);
+        return params;
+    }
+
+    private <T> Page<T> fetchPage(PageRequest page, Class<T> type, String sql, Map<String, Object> params) {
         long total = jdbc.sql("SELECT COUNT(*) FROM (" + sql + ") AS results")
                 .params(params).query(Long.class).single();
+        if (page.offset() >= total) {
+            return new Page<>(List.of(), total, page.limit(), page.offset());
+        }
+
         var data = jdbc.sql(sql + " LIMIT :limit OFFSET :offset")
                 .params(params).param("limit", page.limit()).param("offset", page.offset())
                 .query(type).list();

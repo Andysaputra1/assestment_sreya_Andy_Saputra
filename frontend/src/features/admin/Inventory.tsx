@@ -13,6 +13,7 @@ type InventoryProps = ListProps & { patch: Auth['patch']; onAction: (action: Row
 
 type UserInventoryProps = ListProps & {
   scope: 'user'
+  period?: { startDate: string; endDate: string }
   renderAssets: (categoryId?: string) => ReactNode
 }
 
@@ -38,6 +39,7 @@ function RowActions({ row, onAction, onHistory }: {
 
 export default function Inventory(props: InventoryProps | UserInventoryProps) {
   const personal = 'renderAssets' in props
+  const period = personal ? props.period : undefined
   const [params, setParams] = useSearchParams()
   const categoryPanel = useRef<HTMLElement>(null)
   const assetPanel = useRef<HTMLElement>(null)
@@ -62,10 +64,10 @@ export default function Inventory(props: InventoryProps | UserInventoryProps) {
   }, [selection])
   const table = useTableControls()
   const { sort, direction, sortable } = useTableSort(table)
-  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction })
+  const { rows, total, loading, error } = useAdminList<Category>(props, 'list-category', table, { sort, direction, ...period })
 
   const visible = rows.find(row => String(row.id) === categoryId)
-  // A bookmarked category may be outside the visible page.
+  // Keep the tab label even if the selected period leaves this category empty.
   const lookup = useAdminData<Category>(props, categoryId && !visible && !loading && !error
     ? 'detail-category?categoryId=' + categoryId : null)
   const selected = visible ?? lookup.data
@@ -78,7 +80,8 @@ export default function Inventory(props: InventoryProps | UserInventoryProps) {
         <TableToolbar controls={table} unit="kategori" searchLabel="Cari kode atau nama kategori" />
         <DataTable controls={table} label="Daftar kategori" rows={rows} total={total}
           loading={loading} error={error} retry={props.retry}
-          empty={table.query ? 'Kategori tidak ditemukan.' : personal ? 'Belum ada aset tersedia.' : 'Belum ada kategori aset.'}
+          empty={table.query ? 'Kategori tidak ditemukan.' : period ? 'Tidak ada aset pada periode ini.'
+            : personal ? 'Belum ada aset tersedia.' : 'Belum ada kategori aset.'}
           columns={[sortable('code', 'Kode'), sortable('name', 'Nama kategori'), sortable('assetCount', 'Aset'), ...(personal ? [] : ['Aksi']), '']}
           renderRow={category => (
             <>

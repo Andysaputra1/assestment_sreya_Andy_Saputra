@@ -1,3 +1,10 @@
+.period-filter { display: flex; align-items: center; gap: 4px; }
+.admin .period-trigger { font-size: 13px; font-weight: 600; border-color: var(--accent); }
+@media (max-width: 600px) {
+  .admin-heading > .period-filter { grid-column: 1 / -1; margin-top: 6px; }
+  .admin .period-trigger { height: 36px; font-size: 12px; }
+}
+
 .user-inventory .asset-actions { display: inline-flex; align-items: center; gap: 6px; min-width: max-content; }
 .user-inventory .request-asset { font-size: 13px; height: 32px; margin-block: 5px; padding-inline: 8px; }
 .user-inventory .request-asset:disabled {

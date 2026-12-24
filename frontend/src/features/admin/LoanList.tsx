@@ -180,8 +180,12 @@ function ReviewDialog({ loan, decision, patch, close, onSaved }: Review & {
         ) : <>
           <p>Yakin ingin {rejecting ? 'menolak' : 'menyetujui'} pengajuan <strong>{loan.borrowerName}</strong> untuk
             meminjam <strong>{loan.assetName} ({loan.assetCode})</strong> pada {formatDate(loan.startDate)} – {formatDate(loan.endDate)}?</p>
-          <label>Catatan admin (opsional)
-            <textarea name="adminNote" rows={4} maxLength={5000} placeholder="Tulis catatan…" disabled={saving} />
+          <div className="review-purpose">
+            <strong>Keperluan peminjaman</strong>
+            <p>{loan.borrowerPurpose || '—'}</p>
+          </div>
+          <label>{rejecting ? 'Alasan penolakan' : 'Alasan persetujuan'} (opsional)
+            <textarea name="adminNote" rows={4} maxLength={5000} placeholder="Tulis alasan untuk peminjam…" disabled={saving} />
           </label>
         </>}
         <div className="add-actions">
@@ -256,7 +260,9 @@ export function LoanDetail({ loan, close }: { loan: Loan; close: () => void }) {
         ) : (
           <>
             <dt>Ditinjau oleh</dt><dd>{loan.reviewerName ?? '—'} {loan.reviewedAt && '· ' + formatDateTime(loan.reviewedAt)}</dd>
-            <dt>Catatan admin</dt><dd>{loan.adminNote || '—'}</dd>
+            <dt>{loan.status === 'REJECTED' ? 'Alasan penolakan'
+              : loan.status === 'PENDING' ? 'Catatan admin' : 'Alasan persetujuan'}</dt>
+            <dd>{loan.adminNote || '—'}</dd>
           </>
         )}
         {loan.receivedAt && <><dt>Aset diterima</dt><dd>{formatDateTime(loan.receivedAt)}</dd></>}

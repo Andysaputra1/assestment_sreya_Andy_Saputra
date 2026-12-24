@@ -75,7 +75,7 @@ export default function LoanCalendar({ schedule, range, onChange, saving }: {
         })}
       </div>
       <div className="calendar-bottom">
-        <span><s>12</s> Tidak tersedia</span>
+        <span>{schedule.length ? <><s>12</s> Tidak tersedia</> : !start && 'Pilih tanggal pinjam dan kembali'}</span>
         <button type="button" disabled={!start || saving}
           onClick={() => { setHover(''); onChange({ start: '', end: '' }) }}>Pilih ulang</button>
       </div>

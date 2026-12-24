@@ -12,6 +12,7 @@ import Inventory from '../features/admin/Inventory'
 import { useTableControls, useTableSort } from '../features/admin/useTableControls'
 import { useToast } from '../shared/ui/useToast'
 import LoanCalendar, { type BlockedPeriod, type DateRange } from '../features/user/LoanCalendar'
+import PeriodFilter from '../features/user/PeriodFilter'
 import { HttpError } from '../shared/api/client'
 import AssetPanel from './AssetPanel'
 import './UserPage.css'
@@ -30,12 +31,19 @@ export default function UserPage({ auth }: { auth: Auth }) {
   const [params, setParams] = useSearchParams()
   const assets = params.get('tab') !== 'peminjaman'
   const [action, setAction] = useState<Action | null>(null)
+  const [range, setRange] = useState<DateRange>()
+  const period = range && { startDate: range.start, endDate: range.end }
   const [revision, setRevision] = useState(0)
   const retry = () => setRevision(value => value + 1)
   const props: TableProps = { get: auth.get, scope: 'user', revision, retry, open: setAction }
-  const showAssets = (show: boolean) => setParams(show ? {} : { tab: 'peminjaman' })
+  const showAssets = (show: boolean) => setParams(show ? (period ? { kategori: 'all' } : {}) : { tab: 'peminjaman' })
   const awaiting = useAdminData<{ total: number }>(props, 'list-loan?status=AWAITING_RECEIPT&limit=1', Number(assets))
   const count = awaiting.data?.total ?? awaiting.previous?.total ?? 0
+
+  function applyPeriod(next?: DateRange) {
+    setRange(next)
+    if (next && !params.has('kategori')) setParams({ kategori: 'all' })
+  }
 
   useEffect(() => {
     function refresh() {
@@ -47,12 +55,14 @@ export default function UserPage({ auth }: { auth: Auth }) {
 
   return (
     <AssetPanel personal auth={auth} assets={assets} showAssets={showAssets} pendingCount={count}
-      inventory={<Inventory {...props}
+      action={<PeriodFilter value={range} onChange={applyPeriod} />}
+      inventory={<Inventory {...props} period={period}
         renderAssets={(categoryId?: string) => <AvailableAssets key={categoryId ?? 'all'} {...props}
-          categoryId={categoryId} />} />}
+          categoryId={categoryId} period={period} />} />}
       loans={<MyLoans {...props} />}>
       {action && ('asset' in action
-        ? <RequestDialog asset={action.asset} auth={auth} close={() => setAction(null)} saved={retry} />
+        ? <RequestDialog asset={action.asset} initialRange={action.asset.receivedAt ? undefined : range}
+            auth={auth} close={() => setAction(null)} saved={retry} />
         : <ConfirmDialog action={action} auth={auth} close={() => setAction(null)} saved={retry} />)}
     </AssetPanel>
   )
@@ -84,11 +94,13 @@ function AssetAction({ asset, open }: {
   )
 }
 
-function AvailableAssets({ categoryId, ...props }: TableProps & { categoryId?: string }) {
+function AvailableAssets({ categoryId, period, ...props }: TableProps & {
+  categoryId?: string; period?: { startDate: string; endDate: string }
+}) {
   const table = useTableControls()
   const { sort, direction, sortable } = useTableSort(table)
   const code = sortable('code', 'Kode aset')
-  const list = useAdminList<Available>(props, 'list-asset', table, { categoryId, sort, direction })
+  const list = useAdminList<Available>(props, 'list-asset', table, { categoryId, sort, direction, ...period })
   return (
     <>
       <TableToolbar controls={table} unit="aset" searchLabel="Cari nama atau kode aset dan kategori">
@@ -99,7 +111,7 @@ function AvailableAssets({ categoryId, ...props }: TableProps & { categoryId?: s
       </TableToolbar>
       <DataTable {...list} controls={table} label="Aset tersedia" retry={props.retry}
         columns={['No', code, sortable('name', 'Nama aset'), 'Kategori', 'Aksi']}
-        empty={table.query ? 'Aset tidak ditemukan.' : 'Belum ada aset yang tersedia.'}
+        empty={table.query ? 'Aset tidak ditemukan.' : period ? 'Tidak ada aset pada periode ini.' : 'Belum ada aset yang tersedia.'}
         renderRow={(asset, number) => <>
           <td>{number}</td><td>{asset.assetCode}</td>
           <td>{asset.name}<span className="compact-info"> ({asset.assetCode})</span>
@@ -203,10 +215,12 @@ function ConfirmDialog({ action, auth, close, saved }: DialogProps & {
   )
 }
 
-function RequestDialog({ asset, auth, close, saved }: DialogProps & { asset: Available }) {
+function RequestDialog({ asset, initialRange, auth, close, saved }: DialogProps & {
+  asset: Available; initialRange?: DateRange
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [saving, setSaving] = useState(false)
-  const [range, setRange] = useState<DateRange>({ start: '', end: '' })
+  const [range, setRange] = useState<DateRange>(initialRange ?? { start: '', end: '' })
   const { start, end } = range
   const [purpose, setPurpose] = useState('')
   const notify = useToast()

@@ -22,8 +22,8 @@ Buka **[halaman login](http://127.0.0.1:5173/login)**. File [`.env`](.env) sudah
 
 ## Coba peminjaman
 
-1. Masuk sebagai `user2`. Buka **Aset Tersedia → Semua aset**, cari `HP-005`, lalu klik **Ajukan**. Pilih hari ini sebagai tanggal pinjam, pilih tanggal kembali, isi keperluan, lalu kirim.
-2. Masuk sebagai `admin`. Buka **Pengajuan Peminjaman**, cari `HP-005`, lalu klik **Setujui**.
+1. Masuk sebagai `user2`. Di **Aset Tersedia**, buka **Periode pinjam**. Pilih hari ini dua kali untuk meminjam satu hari, lalu klik **Terapkan**. Cari `HP-005`, klik **Ajukan**, isi keperluan, lalu kirim. Tanggal sudah terisi sesuai filter.
+2. Masuk sebagai `admin`. Buka **Pengajuan Peminjaman**, cari `HP-005`, lalu klik **Setujui**. Periksa keperluan peminjam dan konfirmasi. Admin bisa menulis alasan persetujuan atau penolakan yang dapat dibaca peminjam di detail pengajuan.
 3. Kembali sebagai `user2`. Buka **Pengajuan Saya** dan klik **Aset diterima** setelah menerima barang.
 4. Setelah barang kembali, masuk sebagai `admin` dan klik **Dikembalikan** pada pengajuan tersebut.
 
